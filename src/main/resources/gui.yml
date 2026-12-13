@@ -1,0 +1,60 @@
+# ============================================================
+# TerritorialCore GUI 界面与快捷权限 Flags 配置
+# ============================================================
+
+common:
+  # GUI 外框填充玻璃板材质
+  border-material: GRAY_STAINED_GLASS_PANE
+
+shop:
+  title: "<gradient:#38bdf8:#6366f1><bold>✦ 领地核心商店 ✦</bold></gradient>"
+  rows: 3
+
+manage:
+  title: "<gradient:#38bdf8:#818cf8>领地核心管理</gradient> &8| &f%territory%"
+
+# 右键核心 -> 「领地权限 Flags」子菜单中的快捷开关项
+# 系统会根据当前运行的 Dominion 或 Residence 自动映射对应的 Flag 名称
+quick-flags:
+  monster_spawn:
+    name: "&c怪物生成"
+    description: "是否允许敌对怪物在领地内自然生成"
+    material: ZOMBIE_HEAD
+    dominion-flag: monster_spawn
+    residence-flag: monsters
+  tnt_explode:
+    name: "&6TNT 爆炸破坏"
+    description: "是否允许 TNT 在领地内破坏方块"
+    material: TNT
+    dominion-flag: tnt_explode
+    residence-flag: tnt
+  creeper_explode:
+    name: "&a苦力怕爆炸"
+    description: "是否允许苦力怕爆炸破坏方块"
+    material: CREEPER_HEAD
+    dominion-flag: creeper_explode
+    residence-flag: creeper
+  fire_spread:
+    name: "&e火焰蔓延"
+    description: "是否允许火焰在领地内蔓延燃烧"
+    material: FLINT_AND_STEEL
+    dominion-flag: fire_spread
+    residence-flag: firespread
+  pvp:
+    name: "&4玩家 PVP"
+    description: "是否允许玩家之间在领地内互相攻击"
+    material: IRON_SWORD
+    dominion-flag: pvp
+    residence-flag: pvp
+  container:
+    name: "&b访客箱子交互"
+    description: "是否允许非成员访客打开领地内的箱子与容器"
+    material: CHEST
+    dominion-flag: container
+    residence-flag: container
+  door:
+    name: "&f访客开关门"
+    description: "是否允许非成员访客开关领地内的门与活板门"
+    material: OAK_DOOR
+    dominion-flag: door
+    residence-flag: use

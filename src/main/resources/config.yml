@@ -1,0 +1,109 @@
+# ============================================================
+# TerritorialCore 主配置文件 (Paper 1.21.x / Folia 兼容)
+# 支持 MiniMessage 现代渐变标签与传统 & / &#RRGGBB 色码混写
+# ============================================================
+
+territory:
+  # 底层领地前置插件选择:
+  # auto      -> 自动检测（优先 Dominion，原生支持 Folia；其次 Residence）
+  # dominion  -> 强制使用 Dominion
+  # residence -> 强制使用 Residence
+  provider: auto
+
+  # 放置核心自动创建领地时的命名模板（系统会自动进行重名预判并递增序号）
+  # 可用变量: %player% (玩家名), %tier% (核心阶位ID), %index% (递增序号)
+  name-template: "%player%_%tier%_%index%"
+
+  # 右键 GUI 中「成员与原生管理」按钮触发的前置原生指令
+  native-commands:
+    dominion:
+      manage: "dom manage %territory%"
+      members: "dom member list %territory%"
+    residence:
+      manage: "res set %territory%"
+      members: "res pset %territory%"
+
+placement:
+  # 每位玩家最多可放置的领地核心数量（0 或负数表示不限制，拥有 territorialcore.place.ignore 权限可跳过）
+  max-cores-per-player: 3
+
+  # 禁止放置领地核心的世界列表（不区分大小写）
+  disabled-worlds:
+    - "world_the_end"
+    - "spawn"
+
+  # 禁放区域坐标盒（DisableRange），格式: "X1,Y1,Z1;X2,Y2,Z2"
+  # 只要拟建领地范围与禁放区有任意重叠，即禁止放置（拥有 territorialcore.place.ignore 可无视）
+  disable-range:
+    world:
+      - "-100,-64,-100;100,320,100"
+
+break:
+  # 领地主人左键挖掘核心时的二次确认窗口（秒）
+  # 设为 0 表示无需二次确认，挖掘一次即直接回收拆除
+  confirm-seconds: 5
+
+move:
+  # 进入「领地内移动核心」模式后的超时时间（秒）
+  timeout-seconds: 60
+
+protection:
+  # 防止 TNT / 苦力怕 / 凋灵等爆炸破坏领地核心方块
+  prevent-explosions: true
+  # 防止活塞推拉领地核心方块（防止刷核心）
+  prevent-pistons: true
+  # 开启防缩地刷币保护：若玩家通过前置插件指令缩小核心领地，自动清零核心退款基数
+  prevent-shrink-refund-exploit: true
+
+hologram:
+  # 是否默认开启领地核心上方悬浮全息显示
+  enabled: true
+  # 全息引擎选择:
+  # auto            -> 优先使用 Paper 原版 TextDisplay（零依赖且完美兼容 Folia）
+  # textdisplay     -> 强制使用原版 TextDisplay
+  # decentholograms -> 若已安装 DecentHolograms 则使用它
+  provider: auto
+  # 默认全息高度偏移（相对核心方块底部）
+  offset-y: 1.75
+  # 默认全息文本（若 cores.yml 中单个阶位未单独配置 hologram.lines，则使用此处内容）
+  # 支持 PlaceholderAPI 变量及内置变量: %territory% %owner% %tier% %size% %provider%
+  default-lines:
+    - "<gradient:#38bdf8:#818cf8><bold>✦ %tier% ✦</bold></gradient>"
+    - "&7领地: &f%territory% &8| &7主人: &e%owner%"
+    - "&7范围: &a%size%"
+    - "&8右键核心打开管理面板"
+
+preview:
+  # 是否开启手持领地核心时的实时范围粒子预览
+  enabled: true
+  # 是否必须按住潜行（Shift）才显示手持范围预览
+  require-sneak: false
+  # 粒子刷新间隔（tick，20 tick = 1 秒）
+  interval-ticks: 15
+  # 在管理 GUI 点击「边界粒子预览」后的持续高亮秒数
+  gui-highlight-seconds: 15
+  # 粒子采样步长（越大粒子越稀疏、性能越省）
+  particle-step: 1.0
+  # 可正常放置时的预览粒子类型
+  valid-particle: HAPPY_VILLAGER
+  # 与已有领地或禁放区冲突时的警告粒子类型
+  conflict-particle: FLAME
+  # GUI 高亮领地边界时的粒子类型
+  highlight-particle: END_ROD
+
+economy:
+  # 四种货币的显示名称自定义
+  currency-names:
+    vault: "金币"
+    player_points: "点券"
+    exp_points: "经验值"
+    exp_level: "经验等级"
+    free: "免费"
+
+actions:
+  # 全局默认放置成功动作（若 cores.yml 中单阶核心配置了 actions.success，则覆盖此全局配置）
+  # 支持动作标签: [title]主标题;副标题 | [actionbar]文本 | [tell]聊天文本 | [sound]音效名:音量:音调 | [command]玩家命令 | [console]后台命令
+  default-success:
+    - "[title]<gradient:#22c55e:#4ade80>✓ 领地创建成功</gradient>;&7已使用 &b%tier% &7建立领地 &f%territory%"
+    - "[sound]block.anvil.land:0.8:1.2"
+    - "[tell]%prefix%&a恭喜！领地 &f%territory% &8(%size%) &a已创建完成，右键核心方块即可管理领地！"

@@ -1,0 +1,54 @@
+name: TerritorialCore
+version: '${version}'
+main: dev.territorialcore.TerritorialCorePlugin
+api-version: '1.21'
+folia-supported: true
+authors: [ TerritorialCore ]
+description: 现代 Paper/Folia 领地核心插件，双适配 Dominion 与 Residence，支持放置核心一键建地、范围预览、多货币商店、原位升阶、移动回收与全息显示。
+softdepend:
+  - Dominion
+  - Residence
+  - Vault
+  - PlayerPoints
+  - PlaceholderAPI
+  - DecentHolograms
+  - ItemsAdder
+  - CraftEngine
+
+commands:
+  tcore:
+    description: TerritorialCore 领地核心主指令
+    usage: /tcore <shop|give|reload|list|info|tp|move|upgrade|help>
+    aliases: [ tc, rcore, territorialcore ]
+
+permissions:
+  territorialcore.use:
+    description: 使用领地核心基础功能（放置、管理、商店）
+    default: true
+  territorialcore.shop:
+    description: 打开领地核心商店
+    default: true
+  territorialcore.admin:
+    description: 管理员全局权限
+    default: op
+    children:
+      territorialcore.break.other: true
+      territorialcore.place.ignore: true
+      territorialcore.put.ignore: true
+      territorialcore.give: true
+      territorialcore.reload: true
+  territorialcore.break.other:
+    description: 允许破坏或管理他人放置的领地核心
+    default: op
+  territorialcore.place.ignore:
+    description: 放置领地核心时忽略禁放区、世界与数量上限校验
+    default: op
+  territorialcore.put.ignore:
+    description: 补放核心时忽略领地主人校验
+    default: op
+  territorialcore.give:
+    description: 给予玩家领地核心物品
+    default: op
+  territorialcore.reload:
+    description: 重载插件配置
+    default: op

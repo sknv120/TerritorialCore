@@ -1,0 +1,71 @@
+# ============================================================
+# TerritorialCore 语言与消息提示文件
+# 支持 MiniMessage 渐变标签与传统 & / &#RRGGBB 色码自由混写
+# ============================================================
+
+prefix: "<gradient:#38bdf8:#6366f1><bold>[领地核心]</bold></gradient> &r"
+
+messages:
+  no-permission: "%prefix%&c你没有权限执行此操作。"
+  player-only: "%prefix%&c此指令仅限在线玩家执行。"
+  player-not-found: "%prefix%&c找不到在线玩家: &f%player%"
+  reload-success: "%prefix%&a配置文件、全息显示与粒子预览已热重载完成！"
+  invalid-tier: "%prefix%&c无效的领地核心阶位 ID，请检查 cores.yml 配置。"
+  tier-no-permission: "%prefix%&c你没有使用 &e%tier% &c的权限。"
+  territory-provider-unavailable: "%prefix%&c当前服务端未检测到 Dominion 或 Residence 领地插件，无法操作。"
+  world-disabled: "%prefix%&c世界 &f%world% &c禁止放置领地核心！"
+  world-unloaded: "%prefix%&c目标核心所在世界当前未加载。"
+  max-cores-reached: "%prefix%&c你已达到领地核心数量上限 (&e%max%&c)，请先回收旧核心后再放置。"
+  in-disable-range: "%prefix%&c拟创建的领地范围进入了管理员设置的禁放区域，请换个位置再试！"
+  territory-collision: "%prefix%&c拟创建的领地范围与已有领地 &e%collision% &c发生重叠，已用粒子标出边界！"
+  operation-in-progress: "%prefix%&e正在处理你的上一个领地核心请求，请稍候..."
+  create-failed: "%prefix%&c创建领地失败: &f%reason% &7（核心物品已自动退回背包）"
+  core-not-found: "%prefix%&c未找到对应的领地核心记录。"
+  territory-missing: "%prefix%&c关联的底层领地已不存在，请重新检查或回收该核心。"
+  not-core-owner: "%prefix%&c你不是该领地核心的主人，无权管理。"
+
+  # 商店与经济
+  currency-unavailable: "%prefix%&c服务器未启用 &e%currency% &c经济前置，暂时无法购买。"
+  not-enough-currency: "%prefix%&c余额不足！需要 &e%price%&c，当前余额: &f%balance%"
+  payment-failed: "%prefix%&c扣费失败，请稍后重试。"
+  shop-purchase-success: "%prefix%&a成功购买 &b%tier%&a，花费 &e%price%&a！放置方块即可一键创建领地。"
+  give-success: "%prefix%&a已向玩家 &f%player% &a发放 &b%tier% &7×%amount%&a。"
+
+  # 补充核心
+  supplement-not-in-territory: "%prefix%&c补充领地核心必须放置在已有领地内部！"
+  supplement-not-owner: "%prefix%&c你不是领地 &e%territory% &c的主人，无法补放领地核心。"
+  supplement-already-has-core: "%prefix%&c领地 &e%territory% &c已经绑定过领地核心了！"
+  supplement-bind-success: "%prefix%&a成功为领地 &f%territory% &a绑定补充核心！现在可以右键核心进行管理。"
+
+  # 移动核心
+  move-mode-entered: "%prefix%&b已进入核心移动模式（&e%seconds%秒&b内有效）！请右键领地 &f%territory% &b内的目标空位放置核心，或潜行左键空气/输入 &e/tcore move cancel &b取消。"
+  move-mode-cancelled: "%prefix%&7已取消领地核心移动模式。"
+  move-mode-expired: "%prefix%&c领地核心移动模式已超时退出。"
+  move-outside-territory: "%prefix%&c目标位置不在原领地范围内，无法移动核心到此处！"
+  move-target-occupied: "%prefix%&c目标位置已经存在其他领地核心！"
+  move-target-not-empty: "%prefix%&c目标位置不是空位，请点击可放置方块的空位。"
+  move-success: "%prefix%&a已成功将领地 &f%territory% &a的核心移动到 &e(%x%, %y%, %z%)&a！"
+  not-in-move-mode: "%prefix%&7你当前并未处于核心移动模式。"
+
+  # 原位升阶
+  upgrade-max-tier: "%prefix%&e该领地核心已达到最高阶位，无法继续升阶。"
+  upgrade-collision-disable-range: "%prefix%&c升阶扩容后的范围将触及禁放区域，无法升阶！"
+  upgrade-collision: "%prefix%&c升阶扩容后的范围会与周边领地 &e%collision% &c发生冲突，已用粒子标出预览范围！"
+  upgrade-failed: "%prefix%&c原位升阶失败: &f%reason% &7（差价已自动退还）"
+  upgrade-success: "%prefix%&a恭喜！领地 &f%territory% &a已从 &7%old_tier% &a原位升阶至 &b%new_tier% &8(%size%)&a，花费 &e%price%&a！"
+
+  # 破坏与回收退款
+  break-not-owner: "%prefix%&c该领地核心属于 &e%owner%&c，你无法破坏它！"
+  break-wrong-tool: "%prefix%&c破坏此领地核心需要使用指定工具: &e%tools%"
+  break-confirm-prompt: "%prefix%&e[二次确认] &c拆除核心将同步删除领地 &f%territory%&c！请在 &e%seconds% 秒&c内再次挖掘确认拆除。"
+  recycle-failed: "%prefix%&c回收拆除失败: &f%reason%"
+  recycle-success: "%prefix%&a已成功回收领地 &f%territory% &a的核心并解除保护！返还: &e%reward%"
+
+  # 全息 / 传送 / 高亮 / Flags
+  hologram-enabled: "%prefix%&a已开启领地 &f%territory% &a的悬浮全息显示。"
+  hologram-disabled: "%prefix%&7已关闭领地 &f%territory% &7的悬浮全息显示。"
+  tp-success: "%prefix%&a已传送至领地 &f%territory%&a。"
+  tp-failed: "%prefix%&c传送至领地 &f%territory% &c失败。"
+  highlight-started: "%prefix%&b已点亮当前领地边界粒子预览，持续 &e%seconds% &b秒。"
+  flag-toggled: "%prefix%&a已将权限 &f%flag% &a切换为 %state%&a。"
+  flag-toggle-failed: "%prefix%&c切换权限 &f%flag% &c失败（当前领地插件可能不支持该标志名）。"

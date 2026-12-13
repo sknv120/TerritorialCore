@@ -1,0 +1,190 @@
+# ============================================================
+# TerritorialCore 多阶领地核心与补充核心配置文件
+# 100% 可自由增删阶位、调整尺寸/货币/材质/自定义贴图/默认Flags/成功动作
+# ============================================================
+
+# 补充领地核心：供已有领地但尚无核心方块的玩家放置以接管管理
+# 管理员发放指令: /tcore give <玩家> supplement [数量]
+supplement-core:
+  # 若无法匹配最接近阶位时默认绑定的阶位ID
+  default-tier: tier1
+  material: LODESTONE
+  custom-model-data: 0
+  # 可选：填写 ItemsAdder 物品ID（例如 myitems:supplement_core）或 CraftEngine ID（例如 territorial:supplement_core）
+  itemsadder-id: ""
+  craftengine-id: ""
+  skull-base64: ""
+  name: "<gradient:#38bdf8:#818cf8><bold>补充领地核心</bold></gradient>"
+  glow: true
+  lore:
+    - "&7放置在你已拥有但尚未绑定核心的领地内"
+    - "&7即可快速绑定并开启核心右键管理面板！"
+    - "&8(不会重新圈地或消耗领地额度)"
+
+cores:
+  # ---------------------- 一阶领地核心 ----------------------
+  tier1:
+    display-name: "&a一阶领地核心"
+    order: 1
+    size:
+      x: 16
+      y: 32
+      z: 16
+      # true = 无视 Y 轴（从世界最低点到最高点全高度保护）
+      ignore-y: true
+    economy:
+      # 货币类型: VAULT (金币) / PLAYER_POINTS (点券) / EXP_POINTS (经验值) / EXP_LEVEL (经验等级) / FREE
+      currency: VAULT
+      price: 1000
+      # 拆除/回收核心时是否退还部分已支付货币
+      money-back: true
+      # 退款比例 (0.0 ~ 1.0，例如 0.8 = 退还 80%)
+      refund-ratio: 0.8
+      # 拆除/回收时是否同时返还核心物品本身
+      return-item-on-recycle: true
+    upgrade:
+      # 原位升阶目标阶位ID（留空则不可继续升阶）
+      next-tier: tier2
+      # 升阶差价货币（留空则沿用本阶位 currency）
+      currency: VAULT
+      price: 2500
+    shop:
+      enabled: true
+      # 商店界面固定槽位（-1 表示自动顺排）
+      slot: 11
+    # 可选放置与购买所需权限（留空表示所有玩家可用）
+    permission: ""
+    item:
+      material: SEA_LANTERN
+      custom-model-data: 0
+      # 可选：自定义头颅材质 Base64（填写后自动转为头颅物品）
+      skull-base64: ""
+      # 可选：ItemsAdder 自定义物品/方块 ID（如 "territorial:core_tier1"）
+      itemsadder-id: ""
+      # 可选：CraftEngine 自定义物品/方块 ID（如 "territorial:core_tier1"）
+      craftengine-id: ""
+      name: "<gradient:#4ade80:#22c55e><bold>✦ 一阶领地核心 ✦</bold></gradient>"
+      glow: true
+      lore:
+        - "&7放置即可一键创建 &a16×16 (全高度) &7领地！"
+        - "&7手持核心可实时预览领地范围粒子"
+        - "&7右键已放置的核心可打开管理菜单与原位升阶"
+    # 分阶位独立悬浮全息文本（删除或留空则使用 config.yml 的 default-lines）
+    hologram:
+      offset-y: 1.75
+      lines:
+        - "<gradient:#4ade80:#22c55e><bold>✦ 一阶领地核心 ✦</bold></gradient>"
+        - "&7领地: &f%territory% &8| &7主人: &e%owner%"
+        - "&7范围: &a%size%"
+        - "&8右键核心打开管理面板"
+    # 创建领地后自动应用的默认 Flags（键名会自动适配当前 Dominion/Residence 的 Flag 名）
+    default-flags:
+      tnt_explode: false
+      creeper_explode: false
+      fire_spread: false
+    # 可选：指定必须用哪些工具才能挖掘拆除本阶核心（留空表示不限工具）
+    break:
+      required-tools: []
+    # 分阶位独立放置成功动作（若不配置则执行 config.yml 的 actions.default-success）
+    actions:
+      success:
+        - "[title]<gradient:#4ade80:#22c55e>✓ 一阶领地创建成功</gradient>;&7领地 &f%territory% &7已开启保护"
+        - "[sound]entity.player.levelup:0.8:1.2"
+        - "[tell]%prefix%&a一阶领地核心已激活！右键核心可随时升阶、移动或管理权限。"
+
+  # ---------------------- 二阶领地核心 ----------------------
+  tier2:
+    display-name: "&b二阶领地核心"
+    order: 2
+    size:
+      x: 32
+      y: 64
+      z: 32
+      ignore-y: true
+    economy:
+      currency: VAULT
+      price: 3500
+      money-back: true
+      refund-ratio: 0.8
+      return-item-on-recycle: true
+    upgrade:
+      next-tier: tier3
+      currency: PLAYER_POINTS
+      price: 100
+    shop:
+      enabled: true
+      slot: 13
+    permission: ""
+    item:
+      material: CONDUIT
+      custom-model-data: 0
+      skull-base64: ""
+      itemsadder-id: ""
+      craftengine-id: ""
+      name: "<gradient:#38bdf8:#6366f1><bold>✦ 二阶领地核心 ✦</bold></gradient>"
+      glow: true
+      lore:
+        - "&7放置即可一键创建 &b32×32 (全高度) &7中型领地！"
+        - "&7适合建造温馨庄园、红石农场与多人基地"
+        - "&7右键已放置的核心可一键升阶至三阶领地"
+    hologram:
+      offset-y: 1.85
+      lines:
+        - "<gradient:#38bdf8:#6366f1><bold>✦ 二阶领地核心 ✦</bold></gradient>"
+        - "&7领地: &f%territory% &8| &7主人: &e%owner%"
+        - "&7范围: &b%size%"
+        - "&8右键核心打开管理面板"
+    default-flags:
+      tnt_explode: false
+      creeper_explode: false
+      fire_spread: false
+    break:
+      required-tools: []
+
+  # ---------------------- 三阶领地核心 ----------------------
+  tier3:
+    display-name: "&6三阶领地核心"
+    order: 3
+    size:
+      x: 64
+      y: 128
+      z: 64
+      ignore-y: true
+    economy:
+      currency: PLAYER_POINTS
+      price: 200
+      money-back: true
+      refund-ratio: 0.75
+      return-item-on-recycle: true
+    upgrade:
+      next-tier: ""
+      currency: PLAYER_POINTS
+      price: 0
+    shop:
+      enabled: true
+      slot: 15
+    permission: ""
+    item:
+      material: BEACON
+      custom-model-data: 0
+      skull-base64: ""
+      itemsadder-id: ""
+      craftengine-id: ""
+      name: "<gradient:#facc15:#f97316><bold>✦ 三阶领地核心 ✦</bold></gradient>"
+      glow: true
+      lore:
+        - "&7放置即可一键创建 &664×64 (全高度) &7豪华大领地！"
+        - "&7旗舰级领地保护核心，支持全息展示与一键传送"
+    hologram:
+      offset-y: 1.95
+      lines:
+        - "<gradient:#facc15:#f97316><bold>✦ 三阶领地核心 ✦</bold></gradient>"
+        - "&7领地: &f%territory% &8| &7主人: &e%owner%"
+        - "&7范围: &6%size%"
+        - "&8右键核心打开管理面板"
+    default-flags:
+      tnt_explode: false
+      creeper_explode: false
+      fire_spread: false
+    break:
+      required-tools: []
