@@ -35,8 +35,12 @@ permissions:
       territorialcore.break.other: true
       territorialcore.place.ignore: true
       territorialcore.put.ignore: true
+      territorialcore.bypass.command: true
       territorialcore.give: true
       territorialcore.reload: true
+  territorialcore.bypass.command:
+    description: 开启全面替换原版领地指令后允许绕过拦截直接使用原版指令
+    default: op
   territorialcore.break.other:
     description: 允许破坏或管理他人放置的领地核心
     default: op

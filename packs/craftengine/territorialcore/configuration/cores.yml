@@ -1,6 +1,4 @@
-# CraftEngine 领地核心自定义方块与物品配置
-# 使用方式: 将 packs/craftengine/territorialcore 整个文件夹复制到 plugins/CraftEngine/resources/territorialcore
-# 然后执行 /ce reload，并在 TerritorialCore 的 cores.yml 中填写 craftengine-id: "territorialcore:core_tier1" 等即可。
+# CraftEngine 领地核心 3D 雕塑自定义方块与物品配置
 items:
   territorialcore:core_tier1:
     material: paper
@@ -40,9 +38,6 @@ blocks:
     settings:
       hardness: 2.0
       resistance: 1200.0
-      sounds:
-        break: minecraft:block.amethyst_block.break
-        place: minecraft:block.beacon.activate
     state:
       auto-state: solid
       model:
@@ -51,9 +46,6 @@ blocks:
     settings:
       hardness: 2.5
       resistance: 1200.0
-      sounds:
-        break: minecraft:block.amethyst_block.break
-        place: minecraft:block.beacon.activate
     state:
       auto-state: solid
       model:
@@ -62,9 +54,6 @@ blocks:
     settings:
       hardness: 3.0
       resistance: 1200.0
-      sounds:
-        break: minecraft:block.amethyst_block.break
-        place: minecraft:block.beacon.activate
     state:
       auto-state: solid
       model:
@@ -73,9 +62,6 @@ blocks:
     settings:
       hardness: 2.0
       resistance: 1200.0
-      sounds:
-        break: minecraft:block.amethyst_block.break
-        place: minecraft:block.beacon.activate
     state:
       auto-state: solid
       model:

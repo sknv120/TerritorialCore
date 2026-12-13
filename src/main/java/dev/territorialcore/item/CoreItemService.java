@@ -198,16 +198,19 @@ public final class CoreItemService {
     }
 
     /**
-     * 生成供 ItemDisplay 实体在世界中渲染的纯净 3D 核心模型物品。
+     * 生成供 ItemDisplay 实体在世界中渲染的纯净 3D 核心模型物品，可指定覆盖 itemModel 后缀（如 _pedestal / _crystal）。
      */
     @NotNull
-    public ItemStack createDisplayItem(@NotNull CoreVisualSpec spec) {
+    public ItemStack createDisplayItem(@NotNull CoreVisualSpec spec, @Nullable String modelSuffix) {
         ItemStack stack = buildBaseItem(spec);
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
             if (!spec.hasCraftEngine() && !spec.hasItemsAdder()) {
                 if (spec.hasItemModel()) {
-                    NamespacedKey modelKey = NamespacedKey.fromString(spec.itemModel());
+                    String modelStr = (modelSuffix != null && !modelSuffix.isEmpty())
+                            ? spec.itemModel() + modelSuffix
+                            : spec.itemModel();
+                    NamespacedKey modelKey = NamespacedKey.fromString(modelStr);
                     if (modelKey != null) {
                         meta.setItemModel(modelKey);
                     }
@@ -225,6 +228,11 @@ public final class CoreItemService {
             stack.setItemMeta(meta);
         }
         return stack;
+    }
+
+    @NotNull
+    public ItemStack createDisplayItem(@NotNull CoreVisualSpec spec) {
+        return createDisplayItem(spec, null);
     }
 
     public boolean isAnyCoreItem(@Nullable ItemStack item) {

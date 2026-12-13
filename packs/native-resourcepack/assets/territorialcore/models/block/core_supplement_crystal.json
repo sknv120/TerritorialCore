@@ -1,0 +1,97 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "territorialcore:block/core_supplement_base",
+    "base": "territorialcore:block/core_supplement_base",
+    "trim": "territorialcore:block/core_supplement_trim",
+    "crystal": "territorialcore:block/core_supplement_crystal"
+  },
+  "elements": [
+    {
+      "name": "prism_mid",
+      "from": [6.00, 6.20, 6.00],
+      "to": [10.00, 12.60, 10.00],
+      "rotation": {"angle": 45.0, "axis": "y", "origin": [8, 8.8, 8]},
+      "shade": false,
+      "faces": {
+        "north": {"uv": [0, 0, 16, 16], "texture": "#crystal"},
+        "east":  {"uv": [0, 0, 16, 16], "texture": "#crystal"},
+        "south": {"uv": [0, 0, 16, 16], "texture": "#crystal"},
+        "west":  {"uv": [0, 0, 16, 16], "texture": "#crystal"},
+        "up":    {"uv": [0, 0, 16, 16], "texture": "#crystal"},
+        "down":  {"uv": [0, 0, 16, 16], "texture": "#crystal"}
+      }
+    },
+    {
+      "name": "prism_top",
+      "from": [6.80, 12.60, 6.80],
+      "to": [9.20, 15.20, 9.20],
+      "rotation": {"angle": 45.0, "axis": "y", "origin": [8, 8.8, 8]},
+      "shade": false,
+      "faces": {
+        "north": {"uv": [0, 0, 16, 16], "texture": "#crystal"},
+        "east":  {"uv": [0, 0, 16, 16], "texture": "#crystal"},
+        "south": {"uv": [0, 0, 16, 16], "texture": "#crystal"},
+        "west":  {"uv": [0, 0, 16, 16], "texture": "#crystal"},
+        "up":    {"uv": [0, 0, 16, 16], "texture": "#crystal"},
+        "down":  {"uv": [0, 0, 16, 16], "texture": "#crystal"}
+      }
+    },
+    {
+      "name": "prism_bot",
+      "from": [6.80, 4.20, 6.80],
+      "to": [9.20, 6.20, 9.20],
+      "rotation": {"angle": 45.0, "axis": "y", "origin": [8, 8.8, 8]},
+      "shade": false,
+      "faces": {
+        "north": {"uv": [0, 0, 16, 16], "texture": "#crystal"},
+        "east":  {"uv": [0, 0, 16, 16], "texture": "#crystal"},
+        "south": {"uv": [0, 0, 16, 16], "texture": "#crystal"},
+        "west":  {"uv": [0, 0, 16, 16], "texture": "#crystal"},
+        "up":    {"uv": [0, 0, 16, 16], "texture": "#crystal"},
+        "down":  {"uv": [0, 0, 16, 16], "texture": "#crystal"}
+      }
+    },
+    {
+      "name": "prism_band",
+      "from": [5.40, 8.90, 5.40],
+      "to": [10.60, 9.90, 10.60],
+      "shade": false,
+      "faces": {
+        "north": {"uv": [0, 0, 16, 16], "texture": "#trim"},
+        "east":  {"uv": [0, 0, 16, 16], "texture": "#trim"},
+        "south": {"uv": [0, 0, 16, 16], "texture": "#trim"},
+        "west":  {"uv": [0, 0, 16, 16], "texture": "#trim"},
+        "up":    {"uv": [0, 0, 16, 16], "texture": "#trim"},
+        "down":  {"uv": [0, 0, 16, 16], "texture": "#trim"}
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [28, 225, 0],
+      "translation": [0, 0.5, 0],
+      "scale": [0.625, 0.625, 0.625]
+    },
+    "ground": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 3, 0],
+      "scale": [0.3, 0.3, 0.3]
+    },
+    "fixed": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.5, 0.5, 0.5]
+    },
+    "thirdperson_righthand": {
+      "rotation": [75, 45, 0],
+      "translation": [0, 2.5, 0],
+      "scale": [0.375, 0.375, 0.375]
+    },
+    "firstperson_righthand": {
+      "rotation": [0, 45, 0],
+      "translation": [0, 0.5, 0],
+      "scale": [0.4, 0.4, 0.4]
+    }
+  }
+}

@@ -426,6 +426,33 @@ public final class ConfigManager {
         return mainConfig.getBoolean("custom-expand.allow-vertical-when-not-ignore-y", true);
     }
 
+    // ---- 全面替换原版领地插件指令配置 ----
+
+    public boolean isCommandOverrideEnabled() {
+        return mainConfig.getBoolean("command-override.enabled", false);
+    }
+
+    @NotNull
+    public Set<String> getBlockedNativeCommands() {
+        List<String> list = mainConfig.getStringList("command-override.blocked-commands");
+        if (list.isEmpty()) {
+            return Set.of("res", "residence", "resadmin", "rc", "dom", "dominion");
+        }
+        return list.stream().map(s -> s.trim().toLowerCase(Locale.ROOT)).filter(s -> !s.isEmpty()).collect(Collectors.toSet());
+    }
+
+    @NotNull
+    public List<String> getWhitelistedNativeCommandPrefixes() {
+        return mainConfig.getStringList("command-override.whitelist-prefixes").stream()
+                .map(s -> s.trim().toLowerCase(Locale.ROOT))
+                .filter(s -> !s.isEmpty())
+                .toList();
+    }
+
+    public boolean isDisplayAnimationEnabled() {
+        return mainConfig.getBoolean("custom-block.display-overlay.animate-crystal", true);
+    }
+
     public boolean isHologramEnabledByDefault() {
         return mainConfig.getBoolean("hologram.enabled", true);
     }

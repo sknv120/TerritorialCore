@@ -29,6 +29,7 @@ import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -38,6 +39,8 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -217,12 +220,56 @@ public final class CoreInteractionListener implements Listener {
     @EventHandler(priority = EventPriority.LOWEST)
     public void onAsyncChat(@NotNull AsyncChatEvent event) {
         Player player = event.getPlayer();
-        if (!coreService.isAwaitingExpandInput(player.getUniqueId())) {
+        if (!coreService.isAwaitingChatInput(player.getUniqueId())) {
             return;
         }
         event.setCancelled(true);
         String plain = PlainTextComponentSerializer.plainText().serialize(event.message());
-        scheduler.runAtEntity(player, () -> coreService.handleExpandChatInput(player, plain));
+        scheduler.runAtEntity(player, () -> coreService.handleChatInput(player, plain));
+    }
+
+    /**
+     * 全面替换原版领地插件指令拦截器：
+     * 当 config.yml 中 command-override.enabled=true 时，拦截普通玩家输入的 /res /dom 等原生指令，引导使用领地核心管理。
+     */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onCommandPreprocess(@NotNull PlayerCommandPreprocessEvent event) {
+        if (!configManager.isCommandOverrideEnabled()) {
+            return;
+        }
+        Player player = event.getPlayer();
+        if (player.hasPermission("territorialcore.bypass.command") || player.hasPermission("territorialcore.admin")) {
+            return;
+        }
+        String raw = event.getMessage().trim();
+        if (!raw.startsWith("/")) {
+            return;
+        }
+        String withoutSlash = raw.substring(1).trim();
+        if (withoutSlash.isEmpty()) {
+            return;
+        }
+        String lowerFull = withoutSlash.toLowerCase(Locale.ROOT);
+        String firstToken = lowerFull.split("\\s+", 2)[0];
+        // 剥离命名空间前缀（例如 residence:res -> res）
+        int colon = firstToken.indexOf(':');
+        String rootCmd = colon >= 0 ? firstToken.substring(colon + 1) : firstToken;
+
+        if (!configManager.getBlockedNativeCommands().contains(rootCmd)) {
+            return;
+        }
+
+        // 检查白名单放行前缀（例如允许 "res tp" 或 "dom tp"）
+        String normalizedFull = colon >= 0 ? withoutSlash.substring(colon + 1).toLowerCase(Locale.ROOT) : lowerFull;
+        for (String allowed : configManager.getWhitelistedNativeCommandPrefixes()) {
+            String cleanAllowed = allowed.startsWith("/") ? allowed.substring(1) : allowed;
+            if (normalizedFull.equals(cleanAllowed) || normalizedFull.startsWith(cleanAllowed + " ")) {
+                return;
+            }
+        }
+
+        event.setCancelled(true);
+        messageService.send(player, "native-command-blocked", Map.of("%command%", "/" + rootCmd));
     }
 
     @EventHandler

@@ -53,7 +53,16 @@ public final class CoreService {
     private record PendingMove(UUID coreId, long expireAtMillis) {
     }
 
-    private record PendingExpandInput(UUID coreId, long expireAtMillis) {
+    public enum ChatInputKind {
+        EXPAND_BLOCKS,
+        RENAME_TERRITORY,
+        SET_ENTER_MESSAGE,
+        SET_LEAVE_MESSAGE,
+        ADD_MEMBER,
+        REMOVE_MEMBER
+    }
+
+    private record PendingChatInput(UUID coreId, ChatInputKind kind, long expireAtMillis) {
     }
 
     private final ConfigManager configManager;
@@ -71,7 +80,7 @@ public final class CoreService {
 
     private final Map<UUID, PendingConfirm> pendingBreakConfirms = new ConcurrentHashMap<>();
     private final Map<UUID, PendingMove> pendingMoves = new ConcurrentHashMap<>();
-    private final Map<UUID, PendingExpandInput> pendingExpandInputs = new ConcurrentHashMap<>();
+    private final Map<UUID, PendingChatInput> pendingChatInputs = new ConcurrentHashMap<>();
     private final Map<UUID, ScheduledTask> activeExpandCountdowns = new ConcurrentHashMap<>();
     private final Map<UUID, Boolean> activeOperations = new ConcurrentHashMap<>();
 
@@ -118,20 +127,24 @@ public final class CoreService {
         return true;
     }
 
-    public boolean isAwaitingExpandInput(@NotNull UUID playerId) {
-        PendingExpandInput pending = pendingExpandInputs.get(playerId);
+    public boolean isAwaitingChatInput(@NotNull UUID playerId) {
+        PendingChatInput pending = pendingChatInputs.get(playerId);
         if (pending == null) return false;
         if (System.currentTimeMillis() > pending.expireAtMillis()) {
-            pendingExpandInputs.remove(playerId);
+            pendingChatInputs.remove(playerId);
             return false;
         }
         return true;
     }
 
+    public boolean isAwaitingExpandInput(@NotNull UUID playerId) {
+        return isAwaitingChatInput(playerId);
+    }
+
     public void clearPlayerSession(@NotNull UUID playerId) {
         pendingBreakConfirms.remove(playerId);
         pendingMoves.remove(playerId);
-        pendingExpandInputs.remove(playerId);
+        pendingChatInputs.remove(playerId);
         ScheduledTask countdown = activeExpandCountdowns.remove(playerId);
         if (countdown != null) {
             countdown.cancel();
@@ -643,7 +656,7 @@ public final class CoreService {
         }
 
         int timeout = configManager.getCustomExpandInputTimeoutSeconds();
-        pendingExpandInputs.put(player.getUniqueId(), new PendingExpandInput(core.getId(), System.currentTimeMillis() + timeout * 1000L));
+        pendingChatInputs.put(player.getUniqueId(), new PendingChatInput(core.getId(), ChatInputKind.EXPAND_BLOCKS, System.currentTimeMillis() + timeout * 1000L));
 
         CoreTier tier = configManager.getTier(core.getTierId());
         double effectiveMultiplier = configManager.getCustomExpandGlobalMultiplier() * (tier != null ? tier.expandMultiplier() : 1.0);
@@ -665,27 +678,185 @@ public final class CoreService {
         ));
     }
 
+    // =========================================================================
+    // 5.6 领地改名 / 欢迎语 / 成员管理 / 设传送点（聊天栏私密输入路由）
+    // =========================================================================
+
+    public void beginChatAction(@NotNull Player player, @NotNull PlacedCore core, @NotNull ChatInputKind kind) {
+        if (!canManage(player, core)) {
+            messageService.send(player, "not-core-owner");
+            return;
+        }
+        TerritoryProvider provider = getTerritoryProvider();
+        if (provider == null || !provider.isAvailable()) {
+            messageService.send(player, "territory-provider-unavailable");
+            return;
+        }
+        if (resolveTerritory(provider, core).isEmpty()) {
+            messageService.send(player, "territory-missing");
+            return;
+        }
+        int timeout = configManager.getCustomExpandInputTimeoutSeconds();
+        pendingChatInputs.put(player.getUniqueId(), new PendingChatInput(core.getId(), kind, System.currentTimeMillis() + timeout * 1000L));
+
+        Map<String, String> ph = Map.of(
+                "%territory%", core.getTerritoryName(),
+                "%seconds%", String.valueOf(timeout)
+        );
+        switch (kind) {
+            case RENAME_TERRITORY -> messageService.send(player, "rename-input-prompt", ph);
+            case SET_ENTER_MESSAGE -> messageService.send(player, "enter-msg-input-prompt", ph);
+            case SET_LEAVE_MESSAGE -> messageService.send(player, "leave-msg-input-prompt", ph);
+            case ADD_MEMBER -> messageService.send(player, "member-add-input-prompt", ph);
+            case REMOVE_MEMBER -> messageService.send(player, "member-remove-input-prompt", ph);
+            default -> {
+            }
+        }
+    }
+
+    public void setTerritoryTpHere(@NotNull Player player, @NotNull PlacedCore core) {
+        if (!canManage(player, core)) {
+            messageService.send(player, "not-core-owner");
+            return;
+        }
+        TerritoryProvider provider = getTerritoryProvider();
+        if (provider == null || !provider.isAvailable()) {
+            messageService.send(player, "territory-provider-unavailable");
+            return;
+        }
+        Optional<TerritoryInfo> opt = resolveTerritory(provider, core);
+        if (opt.isEmpty()) {
+            messageService.send(player, "territory-missing");
+            return;
+        }
+        TerritoryInfo territory = opt.get();
+        if (!territory.bounds().contains(player.getLocation())) {
+            messageService.send(player, "settp-outside-territory", Map.of("%territory%", territory.name()));
+            return;
+        }
+        provider.setTeleportLocation(player, territory, player.getLocation()).thenAccept(ok ->
+                scheduler.runAtEntity(player, () -> messageService.send(player,
+                        Boolean.TRUE.equals(ok) ? "settp-success" : "settp-failed",
+                        Map.of("%territory%", territory.name()))));
+    }
+
     /**
-     * 处理聊天栏输入的延伸格数（由 AsyncChatEvent 拦截并调用，不会广播至公屏）。
+     * 统一处理来自 AsyncChatEvent 的私密输入（改名 / 欢迎语 / 成员增删 / 自定义扩展格数）。
      */
-    public void handleExpandChatInput(@NotNull Player player, @NotNull String rawInput) {
-        PendingExpandInput pending = pendingExpandInputs.get(player.getUniqueId());
+    public void handleChatInput(@NotNull Player player, @NotNull String rawInput) {
+        PendingChatInput pending = pendingChatInputs.get(player.getUniqueId());
         if (pending == null) {
             return;
         }
         if (System.currentTimeMillis() > pending.expireAtMillis()) {
-            pendingExpandInputs.remove(player.getUniqueId());
-            messageService.send(player, "expand-input-expired");
+            pendingChatInputs.remove(player.getUniqueId());
+            messageService.send(player, "chat-input-expired");
             return;
         }
 
         String trimmed = rawInput.trim();
         if (trimmed.equalsIgnoreCase("cancel") || trimmed.equals("取消") || trimmed.equals("退出")) {
-            pendingExpandInputs.remove(player.getUniqueId());
-            messageService.send(player, "expand-cancelled");
+            pendingChatInputs.remove(player.getUniqueId());
+            messageService.send(player, "chat-input-cancelled");
             return;
         }
 
+        if (pending.kind() == ChatInputKind.EXPAND_BLOCKS) {
+            handleExpandNumberInput(player, pending, trimmed);
+            return;
+        }
+
+        pendingChatInputs.remove(player.getUniqueId());
+        Optional<PlacedCore> optCore = repository.findById(pending.coreId());
+        if (optCore.isEmpty()) {
+            messageService.send(player, "core-not-found");
+            return;
+        }
+        PlacedCore core = optCore.get();
+        TerritoryProvider provider = getTerritoryProvider();
+        Optional<TerritoryInfo> optTerritory = provider != null ? resolveTerritory(provider, core) : Optional.empty();
+        if (provider == null || optTerritory.isEmpty()) {
+            messageService.send(player, "territory-missing");
+            return;
+        }
+        TerritoryInfo territory = optTerritory.get();
+
+        switch (pending.kind()) {
+            case RENAME_TERRITORY -> executeRename(player, core, territory, provider, trimmed);
+            case SET_ENTER_MESSAGE -> executeSetMessage(player, territory, provider, true, trimmed);
+            case SET_LEAVE_MESSAGE -> executeSetMessage(player, territory, provider, false, trimmed);
+            case ADD_MEMBER -> executeMemberChange(player, territory, provider, trimmed, true);
+            case REMOVE_MEMBER -> executeMemberChange(player, territory, provider, trimmed, false);
+            default -> {
+            }
+        }
+    }
+
+    private void executeRename(@NotNull Player player, @NotNull PlacedCore core, @NotNull TerritoryInfo territory,
+                               @NotNull TerritoryProvider provider, @NotNull String newName) {
+        if (newName.length() < 2 || newName.length() > 32 || !newName.matches("[a-zA-Z0-9_\\-\\u4e00-\\u9fa5]+")) {
+            messageService.send(player, "rename-invalid");
+            return;
+        }
+        if (provider.existsByName(newName) || repository.findByTerritoryName(newName).isPresent()) {
+            messageService.send(player, "rename-duplicate", Map.of("%name%", newName));
+            return;
+        }
+        String oldName = core.getTerritoryName();
+        provider.renameTerritory(player, territory, newName).whenComplete((res, ex) -> {
+            if (ex != null || res == null || !res.success() || res.territory() == null) {
+                String reason = (res != null && res.errorMessage() != null) ? res.errorMessage()
+                        : (ex != null ? ex.getMessage() : "改名失败");
+                scheduler.runAtEntity(player, () -> messageService.send(player, "rename-failed", Map.of("%reason%", reason)));
+                return;
+            }
+            TerritoryInfo updatedInfo = res.territory();
+            PlacedCore updatedCore = core.withTerritoryIdentity(updatedInfo.id(), updatedInfo.name());
+            repository.save(updatedCore);
+            hologramManager.refresh(updatedCore);
+            scheduler.runAtEntity(player, () -> messageService.send(player, "rename-success", Map.of(
+                    "%old_name%", oldName,
+                    "%new_name%", updatedInfo.name()
+            )));
+        });
+    }
+
+    private void executeSetMessage(@NotNull Player player, @NotNull TerritoryInfo territory,
+                                   @NotNull TerritoryProvider provider, boolean isEnter, @NotNull String text) {
+        String actual = text.equalsIgnoreCase("clear") || text.equals("清空") ? "" : text;
+        provider.setTerritoryMessage(player, territory, isEnter, actual).thenAccept(ok ->
+                scheduler.runAtEntity(player, () -> {
+                    if (Boolean.TRUE.equals(ok)) {
+                        messageService.send(player, isEnter ? "enter-msg-success" : "leave-msg-success", Map.of(
+                                "%territory%", territory.name(),
+                                "%message%", actual.isEmpty() ? "&7(已清空)" : actual
+                        ));
+                    } else {
+                        messageService.send(player, "msg-update-failed");
+                    }
+                }));
+    }
+
+    private void executeMemberChange(@NotNull Player player, @NotNull TerritoryInfo territory,
+                                     @NotNull TerritoryProvider provider, @NotNull String targetName, boolean isAdd) {
+        var future = isAdd
+                ? provider.addMember(player, territory, targetName)
+                : provider.removeMember(player, territory, targetName);
+        future.whenComplete((res, ex) -> scheduler.runAtEntity(player, () -> {
+            if (ex != null || res == null || !res.success()) {
+                String reason = (res != null && res.errorMessage() != null) ? res.errorMessage()
+                        : (ex != null ? ex.getMessage() : "操作失败");
+                messageService.send(player, "member-change-failed", Map.of("%reason%", reason));
+            } else {
+                messageService.send(player, isAdd ? "member-add-success" : "member-remove-success", Map.of(
+                        "%territory%", territory.name(),
+                        "%target%", targetName
+                ));
+            }
+        }));
+    }
+
+    private void handleExpandNumberInput(@NotNull Player player, @NotNull PendingChatInput pending, @NotNull String trimmed) {
         int minBlocks = configManager.getCustomExpandMinBlocks();
         int maxBlocks = configManager.getCustomExpandMaxBlocksPerOp();
         String maxLabel = maxBlocks > 0 ? String.valueOf(maxBlocks) : "不限";
@@ -708,7 +879,7 @@ public final class CoreService {
             return;
         }
 
-        pendingExpandInputs.remove(player.getUniqueId());
+        pendingChatInputs.remove(player.getUniqueId());
         Optional<PlacedCore> optCore = repository.findById(pending.coreId());
         if (optCore.isEmpty()) {
             messageService.send(player, "core-not-found");

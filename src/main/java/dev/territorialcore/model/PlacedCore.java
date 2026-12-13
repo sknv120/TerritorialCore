@@ -172,4 +172,12 @@ public final class PlacedCore {
                 tierId, worldName, x, y, z, enabled, paidCurrency, paidAmount, createdAt
         );
     }
+
+    @NotNull
+    public PlacedCore withTerritoryIdentity(@NotNull String newTerritoryId, @NotNull String newTerritoryName) {
+        return new PlacedCore(
+                id, newTerritoryId, newTerritoryName, providerName, ownerUuid, ownerName,
+                tierId, worldName, x, y, z, hologramEnabled, paidCurrency, paidAmount, createdAt
+        );
+    }
 }

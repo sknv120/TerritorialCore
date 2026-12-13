@@ -93,4 +93,34 @@ public interface TerritoryProvider {
      */
     @Nullable
     Boolean getFlag(@NotNull TerritoryInfo territory, @NotNull String flagName);
+
+    /**
+     * 重命名领地。
+     */
+    @NotNull
+    CompletableFuture<TerritoryOperationResult> renameTerritory(@NotNull Player operator, @NotNull TerritoryInfo territory, @NotNull String newName);
+
+    /**
+     * 将玩家当前脚下位置设为领地传送点。
+     */
+    @NotNull
+    CompletableFuture<Boolean> setTeleportLocation(@NotNull Player operator, @NotNull TerritoryInfo territory, @NotNull Location location);
+
+    /**
+     * 修改领地进入/离开欢迎语。
+     */
+    @NotNull
+    CompletableFuture<Boolean> setTerritoryMessage(@NotNull Player operator, @NotNull TerritoryInfo territory, boolean isEnter, @NotNull String message);
+
+    /**
+     * 添加信任领地成员。
+     */
+    @NotNull
+    CompletableFuture<TerritoryOperationResult> addMember(@NotNull Player operator, @NotNull TerritoryInfo territory, @NotNull String targetPlayerName);
+
+    /**
+     * 移除领地成员。
+     */
+    @NotNull
+    CompletableFuture<TerritoryOperationResult> removeMember(@NotNull Player operator, @NotNull TerritoryInfo territory, @NotNull String targetPlayerName);
 }

@@ -61,19 +61,36 @@ custom-block:
     base-material: BARRIER
     # 是否给自定义核心 3D 模型开启自发光亮度
     ambient-glow: true
+    # 是否开启中心 3D 能量晶核平滑旋转与呼吸悬浮动画（客户端 60FPS 硬件插值）
+    animate-crystal: true
   # 开启后，仅当玩家成功加载领地核心材质包时才给背包物品挂上自定义 item_model，彻底防止未加载资源包变黑紫块
   require-pack-for-item-model: true
+
+command-override:
+  # 是否全面替换原版领地插件指令（true = 玩家无法使用 /res /residence /dom /dominion 等原版指令，全部改由领地核心 GUI 管理）
+  # 拥有 territorialcore.bypass.command 或 territorialcore.admin 权限的管理员自动豁免
+  enabled: false
+  # 需要拦截的原版领地指令根命令列表（不带斜杠，不区分大小写，自动兼容带命名空间前缀如 residence:res）
+  blocked-commands:
+    - "res"
+    - "residence"
+    - "resadmin"
+    - "rc"
+    - "dom"
+    - "dominion"
+  # 可选白名单：即使开启全面替换，仍允许普通玩家使用的特定子指令前缀（例如 "res tp"）
+  whitelist-prefixes: []
 
 resource-pack:
   # 玩家进服 2 秒后自动通过 Paper/Adventure 多包叠加下发领地核心材质包（不会顶掉服务器其他材质包）
   # 支持主直链 + 多条备用直链自动故障转移；遇到下载失败自动顺延下一条尝试！
   enabled: true
-  url: "https://testingcf.jsdelivr.net/gh/sknv120/TerritorialCore@d252157/packs/TerritorialCore-ResourcePack.zip"
+  url: "https://testingcf.jsdelivr.net/gh/sknv120/TerritorialCore@v1.1.0/packs/TerritorialCore-ResourcePack.zip"
   fallback-urls:
-    - "https://fastly.jsdelivr.net/gh/sknv120/TerritorialCore@d252157/packs/TerritorialCore-ResourcePack.zip"
-    - "https://gcore.jsdelivr.net/gh/sknv120/TerritorialCore@d252157/packs/TerritorialCore-ResourcePack.zip"
-    - "https://raw.githubusercontent.com/sknv120/TerritorialCore/d252157/packs/TerritorialCore-ResourcePack.zip"
-  sha1: "aeaf236c9a69118941267b077e4868a130f035ac"
+    - "https://fastly.jsdelivr.net/gh/sknv120/TerritorialCore@v1.1.0/packs/TerritorialCore-ResourcePack.zip"
+    - "https://gcore.jsdelivr.net/gh/sknv120/TerritorialCore@v1.1.0/packs/TerritorialCore-ResourcePack.zip"
+    - "https://raw.githubusercontent.com/sknv120/TerritorialCore/v1.1.0/packs/TerritorialCore-ResourcePack.zip"
+  sha1: "a95eaf7d85f9e04f76c348452bdec2faffca2546"
   # 是否强制要求玩家接受该资源包（false = 弹窗提示可选）
   required: false
   prompt: "<gradient:#38bdf8:#6366f1><bold>TerritorialCore</bold></gradient> &f请接受轻量化领地核心材质包 (10KB) 以正常显示自定义 3D 核心方块！"

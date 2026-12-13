@@ -3,11 +3,15 @@ package dev.territorialcore.territory;
 import cn.lunadeer.dominion.api.DominionAPI;
 import cn.lunadeer.dominion.api.dtos.CuboidDTO;
 import cn.lunadeer.dominion.api.dtos.DominionDTO;
+import cn.lunadeer.dominion.api.dtos.MemberDTO;
+import cn.lunadeer.dominion.api.dtos.PlayerDTO;
 import cn.lunadeer.dominion.api.dtos.flag.EnvFlag;
 import cn.lunadeer.dominion.api.dtos.flag.Flags;
 import cn.lunadeer.dominion.api.dtos.flag.PriFlag;
 import cn.lunadeer.dominion.events.dominion.modify.DominionReSizeEvent;
+import cn.lunadeer.dominion.events.dominion.modify.DominionSetMessageEvent;
 import cn.lunadeer.dominion.providers.DominionProvider;
+import cn.lunadeer.dominion.providers.MemberProvider;
 import cn.lunadeer.dominion.providers.TeleportProvider;
 import dev.territorialcore.model.BoundingBox3D;
 import org.bukkit.Bukkit;
@@ -360,5 +364,96 @@ public final class DominionTerritoryProvider implements TerritoryProvider {
             return dto.getGuestFlagValue(pri);
         }
         return null;
+    }
+
+    @Override
+    @NotNull
+    public CompletableFuture<TerritoryOperationResult> renameTerritory(@NotNull Player operator, @NotNull TerritoryInfo territory, @NotNull String newName) {
+        if (!isAvailable()) {
+            return CompletableFuture.completedFuture(TerritoryOperationResult.fail("Dominion 插件未就绪"));
+        }
+        DominionDTO dto = resolveDto(territory.id());
+        if (dto == null) dto = api().getDominion(territory.name());
+        if (dto == null) {
+            return CompletableFuture.completedFuture(TerritoryOperationResult.fail("找不到对应的 Dominion 领地"));
+        }
+        return provider().renameDominion(operator, dto, newName)
+                .thenApply(updated -> updated != null
+                        ? TerritoryOperationResult.ok(toInfo(updated))
+                        : TerritoryOperationResult.fail("Dominion 拒绝了改名（可能重名或含非法字符）"))
+                .exceptionally(ex -> TerritoryOperationResult.fail("改名异常: " + ex.getMessage()));
+    }
+
+    @Override
+    @NotNull
+    public CompletableFuture<Boolean> setTeleportLocation(@NotNull Player operator, @NotNull TerritoryInfo territory, @NotNull Location location) {
+        if (!isAvailable()) return CompletableFuture.completedFuture(false);
+        DominionDTO dto = resolveDto(territory.id());
+        if (dto == null) dto = api().getDominion(territory.name());
+        if (dto == null) return CompletableFuture.completedFuture(false);
+        return provider().setDominionTpLocation(operator, dto, location)
+                .thenApply(updated -> updated != null)
+                .exceptionally(ex -> false);
+    }
+
+    @Override
+    @NotNull
+    public CompletableFuture<Boolean> setTerritoryMessage(@NotNull Player operator, @NotNull TerritoryInfo territory, boolean isEnter, @NotNull String message) {
+        if (!isAvailable()) return CompletableFuture.completedFuture(false);
+        DominionDTO dto = resolveDto(territory.id());
+        if (dto == null) dto = api().getDominion(territory.name());
+        if (dto == null) return CompletableFuture.completedFuture(false);
+        DominionSetMessageEvent.TYPE type = isEnter ? DominionSetMessageEvent.TYPE.ENTER : DominionSetMessageEvent.TYPE.LEAVE;
+        return provider().setDominionMessage(operator, dto, type, message)
+                .thenApply(updated -> updated != null)
+                .exceptionally(ex -> false);
+    }
+
+    @Override
+    @NotNull
+    public CompletableFuture<TerritoryOperationResult> addMember(@NotNull Player operator, @NotNull TerritoryInfo territory, @NotNull String targetPlayerName) {
+        if (!isAvailable() || MemberProvider.getInstance() == null) {
+            return CompletableFuture.completedFuture(TerritoryOperationResult.fail("Dominion 成员服务未就绪"));
+        }
+        DominionDTO dto = resolveDto(territory.id());
+        if (dto == null) dto = api().getDominion(territory.name());
+        if (dto == null) {
+            return CompletableFuture.completedFuture(TerritoryOperationResult.fail("找不到对应的 Dominion 领地"));
+        }
+        PlayerDTO target = api().getPlayer(targetPlayerName);
+        if (target == null) {
+            return CompletableFuture.completedFuture(TerritoryOperationResult.fail("找不到玩家记录（对方需至少进过一次服务器）: " + targetPlayerName));
+        }
+        return MemberProvider.getInstance().addMember(operator, dto, target)
+                .thenApply(member -> member != null
+                        ? TerritoryOperationResult.ok(territory)
+                        : TerritoryOperationResult.fail("添加成员失败（可能已是成员或权限不足）"))
+                .exceptionally(ex -> TerritoryOperationResult.fail("添加成员异常: " + ex.getMessage()));
+    }
+
+    @Override
+    @NotNull
+    public CompletableFuture<TerritoryOperationResult> removeMember(@NotNull Player operator, @NotNull TerritoryInfo territory, @NotNull String targetPlayerName) {
+        if (!isAvailable() || MemberProvider.getInstance() == null) {
+            return CompletableFuture.completedFuture(TerritoryOperationResult.fail("Dominion 成员服务未就绪"));
+        }
+        DominionDTO dto = resolveDto(territory.id());
+        if (dto == null) dto = api().getDominion(territory.name());
+        if (dto == null) {
+            return CompletableFuture.completedFuture(TerritoryOperationResult.fail("找不到对应的 Dominion 领地"));
+        }
+        PlayerDTO target = api().getPlayer(targetPlayerName);
+        if (target == null) {
+            return CompletableFuture.completedFuture(TerritoryOperationResult.fail("找不到玩家记录: " + targetPlayerName));
+        }
+        MemberDTO existing = api().getMember(dto, target.getUuid());
+        if (existing == null) {
+            return CompletableFuture.completedFuture(TerritoryOperationResult.fail("该玩家不是此领地成员: " + targetPlayerName));
+        }
+        return MemberProvider.getInstance().removeMember(operator, dto, existing)
+                .thenApply(removed -> removed != null
+                        ? TerritoryOperationResult.ok(territory)
+                        : TerritoryOperationResult.fail("移除成员失败"))
+                .exceptionally(ex -> TerritoryOperationResult.fail("移除成员异常: " + ex.getMessage()));
     }
 }

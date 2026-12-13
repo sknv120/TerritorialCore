@@ -270,4 +270,131 @@ public final class ResidenceTerritoryProvider implements TerritoryProvider {
         if (res == null) return null;
         return res.getPermissions().has(flagName, false);
     }
+
+    @Override
+    @NotNull
+    public CompletableFuture<TerritoryOperationResult> renameTerritory(@NotNull Player operator, @NotNull TerritoryInfo territory, @NotNull String newName) {
+        if (!isAvailable()) {
+            return CompletableFuture.completedFuture(TerritoryOperationResult.fail("Residence 插件未就绪"));
+        }
+        CompletableFuture<TerritoryOperationResult> future = new CompletableFuture<>();
+        scheduler.runAtEntity(operator, () -> {
+            try {
+                ClaimedResidence res = manager().getByName(territory.name());
+                if (res == null) {
+                    future.complete(TerritoryOperationResult.fail("找不到对应的 Residence 领地"));
+                    return;
+                }
+                boolean ok = manager().renameResidence(operator, res, newName, true);
+                if (!ok) {
+                    future.complete(TerritoryOperationResult.fail("Residence 拒绝了改名（可能重名或名称含非法字符）"));
+                    return;
+                }
+                ClaimedResidence renamed = manager().getByName(newName);
+                future.complete(TerritoryOperationResult.ok(renamed != null ? toInfo(renamed) : new TerritoryInfo(
+                        newName, newName, territory.ownerUuid(), territory.ownerName(), territory.bounds(), getName()
+                )));
+            } catch (Throwable ex) {
+                logger.log(Level.WARNING, "Residence 领地改名异常", ex);
+                future.complete(TerritoryOperationResult.fail("改名异常: " + ex.getMessage()));
+            }
+        });
+        return future;
+    }
+
+    @Override
+    @NotNull
+    public CompletableFuture<Boolean> setTeleportLocation(@NotNull Player operator, @NotNull TerritoryInfo territory, @NotNull Location location) {
+        if (!isAvailable()) return CompletableFuture.completedFuture(false);
+        CompletableFuture<Boolean> future = new CompletableFuture<>();
+        scheduler.runAtEntity(operator, () -> {
+            try {
+                ClaimedResidence res = manager().getByName(territory.name());
+                if (res == null) {
+                    future.complete(false);
+                    return;
+                }
+                res.setTpLoc(operator, true);
+                future.complete(true);
+            } catch (Throwable ex) {
+                future.complete(false);
+            }
+        });
+        return future;
+    }
+
+    @Override
+    @NotNull
+    public CompletableFuture<Boolean> setTerritoryMessage(@NotNull Player operator, @NotNull TerritoryInfo territory, boolean isEnter, @NotNull String message) {
+        if (!isAvailable()) return CompletableFuture.completedFuture(false);
+        CompletableFuture<Boolean> future = new CompletableFuture<>();
+        scheduler.runAtEntity(operator, () -> {
+            try {
+                ClaimedResidence res = manager().getByName(territory.name());
+                if (res == null) {
+                    future.complete(false);
+                    return;
+                }
+                if (isEnter) {
+                    res.setEnterMessage(message);
+                } else {
+                    res.setLeaveMessage(message);
+                }
+                future.complete(true);
+            } catch (Throwable ex) {
+                future.complete(false);
+            }
+        });
+        return future;
+    }
+
+    @Override
+    @NotNull
+    public CompletableFuture<TerritoryOperationResult> addMember(@NotNull Player operator, @NotNull TerritoryInfo territory, @NotNull String targetPlayerName) {
+        if (!isAvailable()) {
+            return CompletableFuture.completedFuture(TerritoryOperationResult.fail("Residence 插件未就绪"));
+        }
+        CompletableFuture<TerritoryOperationResult> future = new CompletableFuture<>();
+        scheduler.runAtEntity(operator, () -> {
+            try {
+                ClaimedResidence res = manager().getByName(territory.name());
+                if (res == null) {
+                    future.complete(TerritoryOperationResult.fail("找不到对应的 Residence 领地"));
+                    return;
+                }
+                boolean ok = res.getPermissions().setPlayerFlag(operator, targetPlayerName, "trusted", "true", true, false);
+                future.complete(ok
+                        ? TerritoryOperationResult.ok(territory)
+                        : TerritoryOperationResult.fail("添加信任成员失败，请确认玩家名拼写正确"));
+            } catch (Throwable ex) {
+                future.complete(TerritoryOperationResult.fail("添加成员异常: " + ex.getMessage()));
+            }
+        });
+        return future;
+    }
+
+    @Override
+    @NotNull
+    public CompletableFuture<TerritoryOperationResult> removeMember(@NotNull Player operator, @NotNull TerritoryInfo territory, @NotNull String targetPlayerName) {
+        if (!isAvailable()) {
+            return CompletableFuture.completedFuture(TerritoryOperationResult.fail("Residence 插件未就绪"));
+        }
+        CompletableFuture<TerritoryOperationResult> future = new CompletableFuture<>();
+        scheduler.runAtEntity(operator, () -> {
+            try {
+                ClaimedResidence res = manager().getByName(territory.name());
+                if (res == null) {
+                    future.complete(TerritoryOperationResult.fail("找不到对应的 Residence 领地"));
+                    return;
+                }
+                boolean ok = res.getPermissions().removeAllPlayerFlags(operator, targetPlayerName, true);
+                future.complete(ok
+                        ? TerritoryOperationResult.ok(territory)
+                        : TerritoryOperationResult.fail("移除成员权限失败（该玩家可能不在信任名单中）"));
+            } catch (Throwable ex) {
+                future.complete(TerritoryOperationResult.fail("移除成员异常: " + ex.getMessage()));
+            }
+        });
+        return future;
+    }
 }

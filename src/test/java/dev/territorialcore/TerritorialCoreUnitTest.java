@@ -91,6 +91,12 @@ class TerritorialCoreUnitTest {
         assertTrue(repo.findByLocation("world", 10, 64, -20).isEmpty());
         assertTrue(repo.findByLocation("world", 15, 65, -18).isPresent());
 
+        // 测试改名后领地名索引自动同步
+        PlacedCore renamed = moved.withTerritoryIdentity("NewHome", "NewHome");
+        repo.save(renamed).join();
+        assertTrue(repo.findByTerritoryName("steve_tier1_1").isEmpty());
+        assertTrue(repo.findByTerritoryName("NewHome").isPresent());
+
         repo.close();
 
         // 重新打开数据库校验持久化完整性
@@ -100,6 +106,7 @@ class TerritorialCoreUnitTest {
         assertEquals(15, loaded.getX());
         assertEquals(65, loaded.getY());
         assertEquals(-18, loaded.getZ());
+        assertEquals("NewHome", loaded.getTerritoryName());
         assertEquals(1000.0, loaded.getPaidAmount(), 1e-6);
 
         reopened.delete(id).join();

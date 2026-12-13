@@ -179,7 +179,7 @@ public final class GuiManager implements Listener {
         Map<String, String> ph = configManager.buildCorePlaceholders(latest, tier);
         String title = gui.getString("manage.title", "<gradient:#38bdf8:#818cf8>领地核心管理</gradient> &8| &f%territory%");
         MenuHolder holder = new MenuHolder(MenuType.MANAGE, latest.getId());
-        Inventory inv = Bukkit.createInventory(holder, 36, messageService.parse(player, title, ph));
+        Inventory inv = Bukkit.createInventory(holder, 45, messageService.parse(player, title, ph));
         holder.setInventory(inv);
         fillBorder(inv, gui.getString("common.border-material", "BLACK_STAINED_GLASS_PANE"));
 
@@ -194,13 +194,18 @@ public final class GuiManager implements Listener {
         infoLore.add("&7悬浮全息: " + (latest.isHologramEnabled() ? "&a已开启" : "&c已关闭"));
         inv.setItem(4, makeButton(player, Material.NETHER_STAR, "<gradient:#facc15:#f97316><bold>领地核心概览</bold></gradient>", infoLore));
 
-        // Slot 10: 领地传送
+        // 第 2 排 (10..16): 常用领地管理项
+        // Slot 10: 领地传送 / 设脚下为传送点
         inv.setItem(10, makeButton(player, Material.ENDER_PEARL,
-                "&b领地传送",
-                List.of("&7快速传送到该领地核心所在位置", "", "&e▶ 点击传送")));
-        holder.onClick(10, () -> {
+                "&b领地传送 & 传送点",
+                List.of("&7快速传送回该领地，或自定义领地传送点", "", "&e▶ 左键立即传送至领地", "&a▶ 右键将当前脚下设为传送点")));
+        holder.onClickType(10, clickType -> {
             player.closeInventory();
-            coreService.teleportToCore(player, latest);
+            if (clickType.isRightClick()) {
+                coreService.setTerritoryTpHere(player, latest);
+            } else {
+                coreService.teleportToCore(player, latest);
+            }
         });
 
         // Slot 11: 范围粒子高亮
@@ -221,40 +226,70 @@ public final class GuiManager implements Listener {
             openManageMenu(player, latest);
         });
 
-        // Slot 14: 快捷 Flags 管理
-        inv.setItem(14, makeButton(player, Material.COMPARATOR,
-                "&6领地权限 Flags",
-                List.of("&7快捷切换常用环境/保护权限标志", "&7也支持一键跳转至 " + latest.getProviderName() + " 原生菜单", "", "&e▶ 点击进入权限管理")));
-        holder.onClick(14, () -> openFlagsMenu(player, latest));
-
-        // Slot 15: 成员管理（跳转原生命令）
-        inv.setItem(15, makeButton(player, Material.PLAYER_HEAD,
-                "&a成员与原生管理",
-                List.of("&7打开 " + latest.getProviderName() + " 原生领地管理/成员菜单", "", "&e▶ 左键打开原生管理菜单", "&e▶ 右键查看成员指令")));
-        holder.onClickType(15, clickType -> {
+        // Slot 13: 更改领地名称
+        inv.setItem(13, makeButton(player, Material.WRITABLE_BOOK,
+                "<gradient:#38bdf8:#a855f7><bold>更改领地名称</bold></gradient>",
+                List.of("&7当前名称: &f" + latest.getTerritoryName(), "&7修改后自动同步全息字与核心数据", "", "&e▶ 点击在聊天栏输入新名称")));
+        holder.onClick(13, () -> {
             player.closeInventory();
-            String cmdTemplate = clickType.isRightClick()
-                    ? configManager.getNativeMembersCommand(latest.getProviderName())
-                    : configManager.getNativeManageCommand(latest.getProviderName());
-            String rawCmd = cmdTemplate.replace("%territory%", latest.getTerritoryName());
-            String finalCmd = rawCmd.startsWith("/") ? rawCmd.substring(1) : rawCmd;
-            scheduler.runAtEntity(player, () -> player.performCommand(finalCmd));
+            coreService.beginChatAction(player, latest, CoreService.ChatInputKind.RENAME_TERRITORY);
         });
 
-        // Slot 16: 移动核心
-        inv.setItem(16, makeButton(player, Material.PISTON,
+        // Slot 14: 进出领地欢迎语
+        inv.setItem(14, makeButton(player, Material.OAK_SIGN,
+                "&6领地进出提示语",
+                List.of("&7自定义玩家进入或离开领地时显示的欢迎语", "&7支持色码，输入 clear/清空 可清除", "", "&a▶ 左键修改「进入欢迎语」", "&e▶ 右键修改「离开欢送语」")));
+        holder.onClickType(14, clickType -> {
+            player.closeInventory();
+            coreService.beginChatAction(player, latest,
+                    clickType.isRightClick() ? CoreService.ChatInputKind.SET_LEAVE_MESSAGE : CoreService.ChatInputKind.SET_ENTER_MESSAGE);
+        });
+
+        // Slot 15: 快捷 Flags 管理
+        inv.setItem(15, makeButton(player, Material.COMPARATOR,
+                "&6领地权限 Flags",
+                List.of("&7快捷切换常用环境/保护权限标志", "&7(怪物/TNT/苦力怕/火焰/PVP/箱子/门)", "", "&e▶ 点击进入权限开关面板")));
+        holder.onClick(15, () -> openFlagsMenu(player, latest));
+
+        // Slot 16: 成员信任管理（全面替换原版指令时也100%内置可用）
+        List<String> memberLore = new ArrayList<>();
+        memberLore.add("&7直接通过核心管理领地信任成员，无需记指令");
+        memberLore.add("");
+        memberLore.add("&a▶ 左键：添加信任成员");
+        memberLore.add("&c▶ 右键：移除成员权限");
+        if (!configManager.isCommandOverrideEnabled()) {
+            memberLore.add("&8▶ Shift+左键：打开 " + latest.getProviderName() + " 原生菜单");
+        }
+        inv.setItem(16, makeButton(player, Material.PLAYER_HEAD, "&a领地成员管理", memberLore));
+        holder.onClickType(16, clickType -> {
+            player.closeInventory();
+            if (clickType.isShiftClick() && !configManager.isCommandOverrideEnabled()) {
+                String rawCmd = configManager.getNativeManageCommand(latest.getProviderName())
+                        .replace("%territory%", latest.getTerritoryName());
+                String finalCmd = rawCmd.startsWith("/") ? rawCmd.substring(1) : rawCmd;
+                scheduler.runAtEntity(player, () -> player.performCommand(finalCmd));
+            } else if (clickType.isRightClick()) {
+                coreService.beginChatAction(player, latest, CoreService.ChatInputKind.REMOVE_MEMBER);
+            } else {
+                coreService.beginChatAction(player, latest, CoreService.ChatInputKind.ADD_MEMBER);
+            }
+        });
+
+        // 第 3 排 (20..24): 核心空间与成长操作
+        // Slot 20: 移动核心
+        inv.setItem(20, makeButton(player, Material.PISTON,
                 "&3领地内移动核心",
                 List.of("&7将核心方块移动到当前领地内的其他位置", "&7领地范围与成员设置均完整保留", "", "&e▶ 点击进入移动模式")));
-        holder.onClick(16, () -> {
+        holder.onClick(20, () -> {
             player.closeInventory();
             coreService.beginMoveMode(player, latest);
         });
 
-        // Slot 20: 原位升阶核心
+        // Slot 21: 原位升阶核心
         CoreTier nextTier = (tier != null && tier.canUpgrade()) ? configManager.getTier(tier.nextTierId()) : null;
         if (nextTier != null) {
             CurrencyType upCurr = tier.effectiveUpgradeCurrency();
-            inv.setItem(20, makeButton(player, Material.ANVIL,
+            inv.setItem(21, makeButton(player, Material.ANVIL,
                     "<gradient:#22c55e:#10b981><bold>原位升阶核心</bold></gradient>",
                     List.of(
                             "&7当前阶位: &f" + tier.displayName() + " &8(" + tier.formatSize() + ")",
@@ -263,9 +298,9 @@ public final class GuiManager implements Listener {
                             "",
                             "&a▶ 点击确认升阶并原地扩大领地"
                     )));
-            holder.onClick(20, () -> openUpgradeConfirmMenu(player, latest, tier, nextTier));
+            holder.onClick(21, () -> openUpgradeConfirmMenu(player, latest, tier, nextTier));
         } else {
-            inv.setItem(20, makeButton(player, Material.BARRIER,
+            inv.setItem(21, makeButton(player, Material.BARRIER,
                     "&7已达最高阶位",
                     List.of("&7当前领地核心已经是最高阶位，无法继续升阶。")));
         }
@@ -316,9 +351,9 @@ public final class GuiManager implements Listener {
         inv.setItem(24, makeButton(player, Material.TNT, "&c&l回收/拆除领地核心", recycleLore));
         holder.onClick(24, () -> openRecycleConfirmMenu(player, latest));
 
-        // Slot 31: 关闭菜单
-        inv.setItem(31, makeButton(player, Material.DARK_OAK_DOOR, "&7关闭菜单", List.of("&8点击退出")));
-        holder.onClick(31, player::closeInventory);
+        // Slot 40: 关闭菜单
+        inv.setItem(40, makeButton(player, Material.DARK_OAK_DOOR, "&7关闭菜单", List.of("&8点击退出")));
+        holder.onClick(40, player::closeInventory);
 
         scheduler.runAtEntity(player, () -> player.openInventory(inv));
     }
