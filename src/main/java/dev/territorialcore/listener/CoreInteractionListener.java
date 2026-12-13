@@ -7,12 +7,11 @@ import dev.territorialcore.hologram.HologramManager;
 import dev.territorialcore.item.CoreDisplayManager;
 import dev.territorialcore.item.CoreItemService;
 import dev.territorialcore.model.PlacedCore;
+import dev.territorialcore.resource.ResourcePackManager;
 import dev.territorialcore.scheduler.PlatformScheduler;
 import dev.territorialcore.service.CoreService;
 import dev.territorialcore.storage.CoreRepository;
 import io.papermc.paper.event.player.AsyncChatEvent;
-import net.kyori.adventure.resource.ResourcePackInfo;
-import net.kyori.adventure.resource.ResourcePackRequest;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Chunk;
 import org.bukkit.GameMode;
@@ -39,13 +38,7 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
-import java.net.URI;
-import java.nio.charset.StandardCharsets;
-import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 /**
  * 领地核心交互与保护事件监听器：
@@ -61,8 +54,8 @@ public final class CoreInteractionListener implements Listener {
     private final CoreService coreService;
     private final HologramManager hologramManager;
     private final GuiManager guiManager;
+    private final ResourcePackManager resourcePackManager;
     private final PlatformScheduler scheduler;
-    private final Logger logger;
 
     public CoreInteractionListener(
             @NotNull ConfigManager configManager,
@@ -73,8 +66,8 @@ public final class CoreInteractionListener implements Listener {
             @NotNull CoreService coreService,
             @NotNull HologramManager hologramManager,
             @NotNull GuiManager guiManager,
-            @NotNull PlatformScheduler scheduler,
-            @NotNull Logger logger
+            @NotNull ResourcePackManager resourcePackManager,
+            @NotNull PlatformScheduler scheduler
     ) {
         this.configManager = configManager;
         this.messageService = messageService;
@@ -84,8 +77,8 @@ public final class CoreInteractionListener implements Listener {
         this.coreService = coreService;
         this.hologramManager = hologramManager;
         this.guiManager = guiManager;
+        this.resourcePackManager = resourcePackManager;
         this.scheduler = scheduler;
-        this.logger = logger;
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -257,70 +250,25 @@ public final class CoreInteractionListener implements Listener {
         }
         Player player = event.getPlayer();
         // 延迟 40 tick (2秒) 下发，避免在 Velocity 切服/客户端加载世界瞬间发包被丢弃
-        scheduler.runAtEntityLater(player, () -> sendResourcePackTo(player, false), 40L);
+        scheduler.runAtEntityLater(player, () -> resourcePackManager.sendToPlayer(player, false), 40L);
     }
 
-    /**
-     * 向指定玩家推送 TerritorialCore 自定义核心材质包（Adventure 多包叠加，不覆盖其他材质包）。
-     */
     public void sendResourcePackTo(@NotNull Player player, boolean notifySender) {
-        if (!player.isOnline()) return;
-        String url = configManager.getResourcePackUrl();
-        if (url.isBlank()) {
-            if (notifySender) {
-                messageService.sendRaw(player, "%prefix%&cconfig.yml 中未配置 resource-pack.url 直链！", Map.of());
-            }
-            return;
-        }
-        try {
-            UUID packUuid = UUID.nameUUIDFromBytes(("territorialcore:" + url).getBytes(StandardCharsets.UTF_8));
-            String sha1 = configManager.getResourcePackSha1();
-            ResourcePackInfo packInfo = ResourcePackInfo.resourcePackInfo()
-                    .id(packUuid)
-                    .uri(URI.create(url))
-                    .hash(sha1)
-                    .build();
-            ResourcePackRequest request = ResourcePackRequest.resourcePackRequest()
-                    .packs(packInfo)
-                    .prompt(messageService.parse(player, configManager.getResourcePackPrompt(), Map.of()))
-                    .required(configManager.isResourcePackRequired())
-                    .replace(false)
-                    .build();
-            player.sendResourcePacks(request);
-            logger.info("已向玩家 " + player.getName() + " 下发领地核心材质包: " + url);
-            if (notifySender) {
-                messageService.sendRaw(player, "%prefix%&b已重新向你下发领地核心材质包，请在客户端弹窗中点击「是」加载！", Map.of());
-            }
-        } catch (Throwable ex) {
-            logger.log(Level.WARNING, "向玩家 " + player.getName() + " 下发材质包失败", ex);
-            if (notifySender) {
-                messageService.sendRaw(player, "%prefix%&c材质包下发失败: &f" + ex.getMessage(), Map.of());
-            }
-        }
+        resourcePackManager.sendToPlayer(player, notifySender);
     }
 
     @EventHandler
     public void onResourcePackStatus(@NotNull PlayerResourcePackStatusEvent event) {
-        String url = configManager.getResourcePackUrl();
-        if (url.isBlank()) return;
-        UUID packUuid = UUID.nameUUIDFromBytes(("territorialcore:" + url).getBytes(StandardCharsets.UTF_8));
-        if (!packUuid.equals(event.getID())) {
-            return;
-        }
-        logger.info("玩家 " + event.getPlayer().getName() + " 领地核心材质包状态: " + event.getStatus());
-        if (event.getStatus() == PlayerResourcePackStatusEvent.Status.FAILED_DOWNLOAD
-                || event.getStatus() == PlayerResourcePackStatusEvent.Status.FAILED_RELOAD
-                || event.getStatus() == PlayerResourcePackStatusEvent.Status.INVALID_URL) {
-            messageService.send(event.getPlayer(), "resource-pack-failed");
-        } else if (event.getStatus() == PlayerResourcePackStatusEvent.Status.DECLINED) {
-            messageService.sendRaw(event.getPlayer(),
-                    "%prefix%&e你拒绝了领地核心材质包（或客户端服务器列表中禁用了服务器资源包），输入 &b/tcore pack &e可随时重新加载。",
-                    Map.of());
+        resourcePackManager.handleStatus(event);
+        if (event.getStatus() == PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED) {
+            Player p = event.getPlayer();
+            scheduler.runAtEntity(p, () -> itemService.upgradeInventoryItemModels(p));
         }
     }
 
     @EventHandler
     public void onPlayerQuit(@NotNull PlayerQuitEvent event) {
+        resourcePackManager.onPlayerQuit(event.getPlayer().getUniqueId());
         coreService.clearPlayerSession(event.getPlayer().getUniqueId());
     }
 

@@ -316,7 +316,11 @@ public final class ConfigManager {
 
     @NotNull
     public String getDisplayOverlayMode() {
-        return mainConfig.getString("custom-block.display-overlay.mode", "CUSTOM_MODEL").trim().toUpperCase(Locale.ROOT);
+        return mainConfig.getString("custom-block.display-overlay.mode", "AUTO").trim().toUpperCase(Locale.ROOT);
+    }
+
+    public boolean isRequirePackForItemModel() {
+        return mainConfig.getBoolean("custom-block.require-pack-for-item-model", true);
     }
 
     // ---- 资源包自动下发配置 ----
@@ -331,8 +335,31 @@ public final class ConfigManager {
     }
 
     @NotNull
+    public List<String> getResourcePackFallbackUrls() {
+        return mainConfig.getStringList("resource-pack.fallback-urls");
+    }
+
+    @NotNull
     public String getResourcePackSha1() {
         return mainConfig.getString("resource-pack.sha1", "").trim();
+    }
+
+    public boolean isResourcePackSelfHostEnabled() {
+        return mainConfig.getBoolean("resource-pack.self-host.enabled", false);
+    }
+
+    @NotNull
+    public String getResourcePackSelfHostBindHost() {
+        return mainConfig.getString("resource-pack.self-host.bind-host", "0.0.0.0").trim();
+    }
+
+    public int getResourcePackSelfHostBindPort() {
+        return mainConfig.getInt("resource-pack.self-host.bind-port", 25590);
+    }
+
+    @NotNull
+    public String getResourcePackSelfHostPublicUrl() {
+        return mainConfig.getString("resource-pack.self-host.public-url", "").trim();
     }
 
     public boolean isResourcePackRequired() {

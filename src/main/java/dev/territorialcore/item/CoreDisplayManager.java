@@ -4,6 +4,7 @@ import dev.territorialcore.config.ConfigManager;
 import dev.territorialcore.config.CoreTier;
 import dev.territorialcore.config.CoreVisualSpec;
 import dev.territorialcore.model.PlacedCore;
+import dev.territorialcore.resource.ResourcePackManager;
 import dev.territorialcore.scheduler.PlatformScheduler;
 import dev.territorialcore.storage.CoreRepository;
 import org.bukkit.Bukkit;
@@ -40,6 +41,7 @@ public final class CoreDisplayManager {
     private final ConfigManager configManager;
     private final CoreItemService itemService;
     private final CustomBlockHook customBlockHook;
+    private final ResourcePackManager resourcePackManager;
     private final PlatformScheduler scheduler;
     private final CoreRepository repository;
     private final NamespacedKey displayCoreKey;
@@ -52,12 +54,14 @@ public final class CoreDisplayManager {
             @NotNull ConfigManager configManager,
             @NotNull CoreItemService itemService,
             @NotNull CustomBlockHook customBlockHook,
+            @NotNull ResourcePackManager resourcePackManager,
             @NotNull PlatformScheduler scheduler,
             @NotNull CoreRepository repository
     ) {
         this.configManager = configManager;
         this.itemService = itemService;
         this.customBlockHook = customBlockHook;
+        this.resourcePackManager = resourcePackManager;
         this.scheduler = scheduler;
         this.repository = repository;
         this.displayCoreKey = new NamespacedKey(plugin, "visual_core_id");
@@ -104,7 +108,12 @@ public final class CoreDisplayManager {
         }
 
         boolean bright = configManager.isDisplayOverlayRotateEnabled();
-        boolean useComposite = "COMPOSITE_3D".equalsIgnoreCase(configManager.getDisplayOverlayMode()) || !spec.hasItemModel();
+        String mode = configManager.getDisplayOverlayMode();
+        boolean useComposite = switch (mode) {
+            case "COMPOSITE_3D" -> true;
+            case "CUSTOM_MODEL" -> !spec.hasItemModel();
+            default -> !spec.hasItemModel() || !resourcePackManager.hasAnyLoadedPlayer();
+        };
         String tierIdLower = core.getTierId().toLowerCase(Locale.ROOT);
 
         scheduler.runAtLocation(center, () -> {

@@ -11,6 +11,7 @@ import dev.territorialcore.item.CoreItemService;
 import dev.territorialcore.item.CustomBlockHook;
 import dev.territorialcore.listener.CoreInteractionListener;
 import dev.territorialcore.listener.TerritorySyncListener;
+import dev.territorialcore.resource.ResourcePackManager;
 import dev.territorialcore.scheduler.PlatformScheduler;
 import dev.territorialcore.service.ActionExecutor;
 import dev.territorialcore.service.CoreService;
@@ -38,6 +39,7 @@ public final class TerritorialCorePlugin extends JavaPlugin {
     private volatile TerritoryProvider territoryProvider;
     private EconomyService economyService;
     private CustomBlockHook customBlockHook;
+    private ResourcePackManager resourcePackManager;
     private CoreItemService itemService;
     private CoreDisplayManager displayManager;
     private HologramManager hologramManager;
@@ -68,11 +70,14 @@ public final class TerritorialCorePlugin extends JavaPlugin {
         // 检测领地前置适配层
         this.territoryProvider = TerritoryProviderFactory.create(configManager, scheduler, getLogger());
 
-        // 经济、自定义物品与方块钩子、全息系统
+        // 经济、自定义物品与方块钩子、材质包与全息系统
         this.economyService = new EconomyService(configManager, getLogger());
         this.customBlockHook = new CustomBlockHook(getLogger());
-        this.itemService = new CoreItemService(this, configManager, messageService, economyService, customBlockHook);
-        this.displayManager = new CoreDisplayManager(this, configManager, itemService, customBlockHook, scheduler, repository);
+        this.resourcePackManager = new ResourcePackManager(this, configManager, messageService, scheduler);
+        this.resourcePackManager.startOrReload();
+        this.itemService = new CoreItemService(this, configManager, messageService, economyService, customBlockHook, resourcePackManager);
+        this.displayManager = new CoreDisplayManager(this, configManager, itemService, customBlockHook, resourcePackManager, scheduler, repository);
+        this.resourcePackManager.setOnFirstPackLoadedCallback(() -> displayManager.reloadAll());
         this.hologramManager = new HologramManager(this, configManager, messageService, scheduler, repository);
         this.actionExecutor = new ActionExecutor(messageService, scheduler);
         this.previewService = new ParticlePreviewService(configManager, itemService, scheduler, () -> this.territoryProvider);
@@ -105,7 +110,7 @@ public final class TerritorialCorePlugin extends JavaPlugin {
         // 注册事件监听器
         this.interactionListener = new CoreInteractionListener(
                 configManager, messageService, repository, itemService, displayManager,
-                coreService, hologramManager, guiManager, scheduler, getLogger()
+                coreService, hologramManager, guiManager, resourcePackManager, scheduler
         );
         Bukkit.getPluginManager().registerEvents(interactionListener, this);
         Bukkit.getPluginManager().registerEvents(guiManager, this);
@@ -142,6 +147,9 @@ public final class TerritorialCorePlugin extends JavaPlugin {
         if (displayManager != null) {
             displayManager.removeAll();
         }
+        if (resourcePackManager != null) {
+            resourcePackManager.shutdown();
+        }
         if (scheduler != null) {
             scheduler.cancelAll();
         }
@@ -154,6 +162,7 @@ public final class TerritorialCorePlugin extends JavaPlugin {
         configManager.reload();
         economyService.hookProviders();
         this.territoryProvider = TerritoryProviderFactory.create(configManager, scheduler, getLogger());
+        resourcePackManager.startOrReload();
         displayManager.reloadAll();
         hologramManager.reloadAll();
         previewService.start();

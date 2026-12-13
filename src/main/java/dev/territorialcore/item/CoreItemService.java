@@ -8,6 +8,7 @@ import dev.territorialcore.config.CoreVisualSpec;
 import dev.territorialcore.config.CurrencyType;
 import dev.territorialcore.config.MessageService;
 import dev.territorialcore.economy.EconomyService;
+import dev.territorialcore.resource.ResourcePackManager;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -41,6 +42,7 @@ public final class CoreItemService {
     private final MessageService messageService;
     private final EconomyService economyService;
     private final CustomBlockHook customBlockHook;
+    private final ResourcePackManager resourcePackManager;
 
     private final NamespacedKey kindKey;
     private final NamespacedKey tierIdKey;
@@ -52,12 +54,14 @@ public final class CoreItemService {
             @NotNull ConfigManager configManager,
             @NotNull MessageService messageService,
             @NotNull EconomyService economyService,
-            @NotNull CustomBlockHook customBlockHook
+            @NotNull CustomBlockHook customBlockHook,
+            @NotNull ResourcePackManager resourcePackManager
     ) {
         this.configManager = configManager;
         this.messageService = messageService;
         this.economyService = economyService;
         this.customBlockHook = customBlockHook;
+        this.resourcePackManager = resourcePackManager;
 
         this.kindKey = new NamespacedKey(plugin, "core_kind");
         this.tierIdKey = new NamespacedKey(plugin, "tier_id");
@@ -83,7 +87,7 @@ public final class CoreItemService {
             if (!spec.lore().isEmpty()) {
                 meta.lore(messageService.parseList(viewer, spec.lore(), placeholders));
             }
-            applyVisualMeta(meta, spec);
+            applyVisualMeta(meta, spec, shouldUseItemModelFor(viewer));
 
             PersistentDataContainer pdc = meta.getPersistentDataContainer();
             pdc.set(kindKey, PersistentDataType.STRING, KIND_TIER);
@@ -110,7 +114,7 @@ public final class CoreItemService {
             if (!spec.lore().isEmpty()) {
                 meta.lore(messageService.parseList(viewer, spec.lore(), Map.of()));
             }
-            applyVisualMeta(meta, spec);
+            applyVisualMeta(meta, spec, shouldUseItemModelFor(viewer));
 
             PersistentDataContainer pdc = meta.getPersistentDataContainer();
             pdc.set(kindKey, PersistentDataType.STRING, KIND_SUPPLEMENT);
@@ -134,9 +138,22 @@ public final class CoreItemService {
         return new ItemStack(spec.fallbackMaterial());
     }
 
-    private void applyVisualMeta(@NotNull ItemMeta meta, @NotNull CoreVisualSpec spec) {
+    private boolean shouldUseItemModelFor(@Nullable Player viewer) {
+        if ("COMPOSITE_3D".equalsIgnoreCase(configManager.getDisplayOverlayMode())) {
+            return false;
+        }
+        if (!configManager.isRequirePackForItemModel()) {
+            return true;
+        }
+        if (viewer != null) {
+            return resourcePackManager.isPackLoaded(viewer.getUniqueId());
+        }
+        return resourcePackManager.hasAnyLoadedPlayer();
+    }
+
+    private void applyVisualMeta(@NotNull ItemMeta meta, @NotNull CoreVisualSpec spec, boolean allowItemModel) {
         if (!spec.hasCraftEngine() && !spec.hasItemsAdder()) {
-            if (spec.hasItemModel()) {
+            if (allowItemModel && spec.hasItemModel()) {
                 NamespacedKey modelKey = NamespacedKey.fromString(spec.itemModel());
                 if (modelKey != null) {
                     meta.setItemModel(modelKey);
@@ -157,6 +174,27 @@ public final class CoreItemService {
             meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
         }
         meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+    }
+
+    /**
+     * 当玩家成功加载材质包后，自动把其背包内尚未绑定 item_model 的核心物品升级为自定义贴图 3D 模型。
+     */
+    public void upgradeInventoryItemModels(@NotNull Player player) {
+        for (int i = 0; i < player.getInventory().getSize(); i++) {
+            ItemStack item = player.getInventory().getItem(i);
+            if (!isAnyCoreItem(item) || item == null) continue;
+            CoreVisualSpec spec = isSupplementCoreItem(item)
+                    ? configManager.getSupplementCoreVisual()
+                    : (configManager.getTier(getTierId(item)) != null ? configManager.getTier(getTierId(item)).visual() : null);
+            if (spec == null || !spec.hasItemModel() || spec.hasCraftEngine() || spec.hasItemsAdder()) continue;
+            ItemMeta meta = item.getItemMeta();
+            if (meta == null) continue;
+            NamespacedKey modelKey = NamespacedKey.fromString(spec.itemModel());
+            if (modelKey != null) {
+                meta.setItemModel(modelKey);
+                item.setItemMeta(meta);
+            }
+        }
     }
 
     /**
