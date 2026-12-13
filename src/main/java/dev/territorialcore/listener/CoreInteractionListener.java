@@ -255,7 +255,7 @@ public final class CoreInteractionListener implements Listener {
         Player player = event.getPlayer();
         UUID packUuid = UUID.nameUUIDFromBytes(("territorialcore:" + url).getBytes(StandardCharsets.UTF_8));
         byte[] sha1Bytes = parseSha1(configManager.getResourcePackSha1());
-        var prompt = messageService.parse(player, configManager.getResourcePackPrompt(), Map.of());
+        String prompt = messageService.toLegacySection(player, configManager.getResourcePackPrompt(), Map.of());
         boolean required = configManager.isResourcePackRequired();
 
         // 延迟触发，避免在登录握手瞬间与代理/其他插件冲突；使用 addResourcePack 多包叠加不覆盖其他材质包
