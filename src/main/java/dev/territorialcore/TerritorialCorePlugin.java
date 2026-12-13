@@ -45,6 +45,7 @@ public final class TerritorialCorePlugin extends JavaPlugin {
     private ParticlePreviewService previewService;
     private CoreService coreService;
     private GuiManager guiManager;
+    private CoreInteractionListener interactionListener;
 
     @Override
     public void onEnable() {
@@ -102,17 +103,20 @@ public final class TerritorialCorePlugin extends JavaPlugin {
         );
 
         // 注册事件监听器
-        Bukkit.getPluginManager().registerEvents(
-                new CoreInteractionListener(configManager, messageService, repository, itemService, displayManager, coreService, hologramManager, guiManager, scheduler),
-                this
+        this.interactionListener = new CoreInteractionListener(
+                configManager, messageService, repository, itemService, displayManager,
+                coreService, hologramManager, guiManager, scheduler, getLogger()
         );
+        Bukkit.getPluginManager().registerEvents(interactionListener, this);
         Bukkit.getPluginManager().registerEvents(guiManager, this);
         TerritorySyncListener.registerIfAvailable(this, coreService);
 
         // 注册主指令
         PluginCommand cmd = getCommand("tcore");
         if (cmd != null) {
-            TCoreCommand executor = new TCoreCommand(this, configManager, messageService, itemService, repository, coreService, guiManager);
+            TCoreCommand executor = new TCoreCommand(
+                    this, configManager, messageService, itemService, repository, coreService, guiManager, interactionListener
+            );
             cmd.setExecutor(executor);
             cmd.setTabCompleter(executor);
         }

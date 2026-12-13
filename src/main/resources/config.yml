@@ -62,10 +62,10 @@ custom-block:
     ambient-glow: true
 
 resource-pack:
-  # 玩家进服时自动通过 Paper 1.21 原生 addResourcePack 多包叠加下发领地核心材质包（不会顶掉服务器其他材质包）
-  # 若国内玩家访问 GitHub Raw 较慢，可将 packs/TerritorialCore-ResourcePack.zip 上传至你自己的直链/CDN 并替换 url
+  # 玩家进服 2 秒后自动通过 Paper/Adventure 多包叠加下发领地核心材质包（不会顶掉服务器其他材质包）
+  # 默认使用 jsDelivr 全球 CDN 直链（国内可直连），也可替换为你自己的对象存储/CDN 直链；玩家亦可输入 /tcore pack 手动触发
   enabled: true
-  url: "https://raw.githubusercontent.com/sknv120/TerritorialCore/main/packs/TerritorialCore-ResourcePack.zip"
+  url: "https://cdn.jsdelivr.net/gh/sknv120/TerritorialCore@main/packs/TerritorialCore-ResourcePack.zip"
   sha1: "aeaf236c9a69118941267b077e4868a130f035ac"
   # 是否强制要求玩家接受该资源包（false = 弹窗提示可选）
   required: false

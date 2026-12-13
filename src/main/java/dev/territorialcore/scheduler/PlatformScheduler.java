@@ -38,6 +38,10 @@ public final class PlatformScheduler {
     }
 
     public void runGlobal(@NotNull Runnable task) {
+        if (!plugin.isEnabled()) {
+            task.run();
+            return;
+        }
         Bukkit.getGlobalRegionScheduler().execute(plugin, task);
     }
 
@@ -51,6 +55,10 @@ public final class PlatformScheduler {
     }
 
     public void runAtLocation(@NotNull Location location, @NotNull Runnable task) {
+        if (!plugin.isEnabled()) {
+            task.run();
+            return;
+        }
         if (location.getWorld() == null) {
             runGlobal(task);
             return;
@@ -59,6 +67,10 @@ public final class PlatformScheduler {
     }
 
     public void runAtLocationLater(@NotNull Location location, @NotNull Runnable task, long delayTicks) {
+        if (!plugin.isEnabled()) {
+            task.run();
+            return;
+        }
         if (location.getWorld() == null) {
             Bukkit.getGlobalRegionScheduler().runDelayed(plugin, scheduled -> task.run(), Math.max(1L, delayTicks));
             return;
@@ -67,7 +79,19 @@ public final class PlatformScheduler {
     }
 
     public void runAtEntity(@NotNull Entity entity, @NotNull Runnable task) {
+        if (!plugin.isEnabled()) {
+            task.run();
+            return;
+        }
         entity.getScheduler().run(plugin, scheduled -> task.run(), null);
+    }
+
+    public void runAtEntityLater(@NotNull Entity entity, @NotNull Runnable task, long delayTicks) {
+        if (!plugin.isEnabled()) {
+            task.run();
+            return;
+        }
+        entity.getScheduler().runDelayed(plugin, scheduled -> task.run(), null, Math.max(1L, delayTicks));
     }
 
     public ScheduledTask runAtEntityTimer(@NotNull Entity entity, @NotNull Consumer<ScheduledTask> task, long delayTicks, long periodTicks) {

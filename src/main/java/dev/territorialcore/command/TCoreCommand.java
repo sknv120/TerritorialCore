@@ -7,6 +7,7 @@ import dev.territorialcore.config.CurrencyType;
 import dev.territorialcore.config.MessageService;
 import dev.territorialcore.gui.GuiManager;
 import dev.territorialcore.item.CoreItemService;
+import dev.territorialcore.listener.CoreInteractionListener;
 import dev.territorialcore.model.PlacedCore;
 import dev.territorialcore.service.CoreService;
 import dev.territorialcore.storage.CoreRepository;
@@ -39,6 +40,7 @@ public final class TCoreCommand implements CommandExecutor, TabCompleter {
     private final CoreRepository repository;
     private final CoreService coreService;
     private final GuiManager guiManager;
+    private final CoreInteractionListener interactionListener;
 
     public TCoreCommand(
             @NotNull TerritorialCorePlugin plugin,
@@ -47,7 +49,8 @@ public final class TCoreCommand implements CommandExecutor, TabCompleter {
             @NotNull CoreItemService itemService,
             @NotNull CoreRepository repository,
             @NotNull CoreService coreService,
-            @NotNull GuiManager guiManager
+            @NotNull GuiManager guiManager,
+            @NotNull CoreInteractionListener interactionListener
     ) {
         this.plugin = plugin;
         this.configManager = configManager;
@@ -56,6 +59,7 @@ public final class TCoreCommand implements CommandExecutor, TabCompleter {
         this.repository = repository;
         this.coreService = coreService;
         this.guiManager = guiManager;
+        this.interactionListener = interactionListener;
     }
 
     @Override
@@ -73,6 +77,7 @@ public final class TCoreCommand implements CommandExecutor, TabCompleter {
             case "info" -> handleInfo(sender);
             case "tp" -> handleTp(sender, args);
             case "move" -> handleMove(sender, args);
+            case "pack" -> handlePack(sender);
             case "reload" -> handleReload(sender);
             default -> sendHelp(sender, label);
         }
@@ -229,6 +234,14 @@ public final class TCoreCommand implements CommandExecutor, TabCompleter {
         messageService.sendRaw(player, "%prefix%&7请右键领地核心在管理菜单中点击「领地内移动核心」，或输入 &e/tcore move cancel &7取消移动模式。", Map.of());
     }
 
+    private void handlePack(@NotNull CommandSender sender) {
+        if (!(sender instanceof Player player)) {
+            messageService.send(sender, "player-only");
+            return;
+        }
+        interactionListener.sendResourcePackTo(player, true);
+    }
+
     private void handleReload(@NotNull CommandSender sender) {
         if (!sender.hasPermission("territorialcore.reload") && !sender.hasPermission("territorialcore.admin")) {
             messageService.send(sender, "no-permission");
@@ -245,6 +258,7 @@ public final class TCoreCommand implements CommandExecutor, TabCompleter {
         messageService.sendRaw(sender, "&b/" + label + " tp [领地名] &8- &7传送至核心领地", Map.of());
         messageService.sendRaw(sender, "&b/" + label + " info &8- &7查看准星或当前所在核心信息", Map.of());
         messageService.sendRaw(sender, "&b/" + label + " move cancel &8- &7取消核心移动模式", Map.of());
+        messageService.sendRaw(sender, "&b/" + label + " pack &8- &7手动重新加载领地核心材质包", Map.of());
         if (sender.hasPermission("territorialcore.admin") || sender.hasPermission("territorialcore.give")) {
             messageService.sendRaw(sender, "&e/" + label + " give <玩家> <阶位ID|supplement> [数量] &8- &7发放核心物品", Map.of());
             messageService.sendRaw(sender, "&e/" + label + " reload &8- &7热重载全部配置文件", Map.of());
@@ -256,7 +270,7 @@ public final class TCoreCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
         List<String> candidates = new ArrayList<>();
         if (args.length == 1) {
-            candidates.addAll(List.of("shop", "list", "tp", "info", "move", "help"));
+            candidates.addAll(List.of("shop", "list", "tp", "info", "move", "pack", "help"));
             if (sender.hasPermission("territorialcore.give") || sender.hasPermission("territorialcore.admin")) {
                 candidates.add("give");
             }
