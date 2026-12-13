@@ -235,9 +235,9 @@ public final class GuiManager implements Listener {
             String cmdTemplate = clickType.isRightClick()
                     ? configManager.getNativeMembersCommand(latest.getProviderName())
                     : configManager.getNativeManageCommand(latest.getProviderName());
-            String cmd = cmdTemplate.replace("%territory%", latest.getTerritoryName());
-            if (cmd.startsWith("/")) cmd = cmd.substring(1);
-            scheduler.runAtEntity(player, () -> player.performCommand(cmd));
+            String rawCmd = cmdTemplate.replace("%territory%", latest.getTerritoryName());
+            String finalCmd = rawCmd.startsWith("/") ? rawCmd.substring(1) : rawCmd;
+            scheduler.runAtEntity(player, () -> player.performCommand(finalCmd));
         });
 
         // Slot 16: 移动核心
