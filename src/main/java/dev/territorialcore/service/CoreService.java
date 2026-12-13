@@ -651,10 +651,13 @@ public final class CoreService {
                 ? "新增平面面积 × 单价 × 倍率"
                 : "延伸格数 × 单价 × 倍率";
 
+        int maxBlocks = configManager.getCustomExpandMaxBlocksPerOp();
+        String maxLabel = maxBlocks > 0 ? String.valueOf(maxBlocks) : "不限";
+
         messageService.send(player, "expand-input-prompt", Map.of(
                 "%territory%", core.getTerritoryName(),
                 "%min%", String.valueOf(configManager.getCustomExpandMinBlocks()),
-                "%max%", String.valueOf(configManager.getCustomExpandMaxBlocksPerOp()),
+                "%max%", maxLabel,
                 "%seconds%", String.valueOf(timeout),
                 "%formula%", formulaDesc,
                 "%base_price%", economyService.formatPrice(configManager.getCustomExpandCurrency(), configManager.getCustomExpandBasePrice()),
@@ -683,23 +686,24 @@ public final class CoreService {
             return;
         }
 
+        int minBlocks = configManager.getCustomExpandMinBlocks();
+        int maxBlocks = configManager.getCustomExpandMaxBlocksPerOp();
+        String maxLabel = maxBlocks > 0 ? String.valueOf(maxBlocks) : "不限";
         int blocks;
         try {
             blocks = Integer.parseInt(trimmed);
         } catch (NumberFormatException ignored) {
             messageService.send(player, "expand-invalid-number", Map.of(
-                    "%min%", String.valueOf(configManager.getCustomExpandMinBlocks()),
-                    "%max%", String.valueOf(configManager.getCustomExpandMaxBlocksPerOp())
+                    "%min%", String.valueOf(minBlocks),
+                    "%max%", maxLabel
             ));
             return;
         }
 
-        int minBlocks = configManager.getCustomExpandMinBlocks();
-        int maxBlocks = configManager.getCustomExpandMaxBlocksPerOp();
-        if (blocks < minBlocks || blocks > maxBlocks) {
+        if (blocks < minBlocks || (maxBlocks > 0 && blocks > maxBlocks)) {
             messageService.send(player, "expand-invalid-number", Map.of(
                     "%min%", String.valueOf(minBlocks),
-                    "%max%", String.valueOf(maxBlocks)
+                    "%max%", maxLabel
             ));
             return;
         }
@@ -798,7 +802,7 @@ public final class CoreService {
         }
 
         int maxSpan = configManager.getCustomExpandMaxTerritorySpan();
-        if (!player.hasPermission("territorialcore.place.ignore")
+        if (maxSpan > 0 && !player.hasPermission("territorialcore.place.ignore")
                 && (targetBounds.getLengthX() > maxSpan || targetBounds.getLengthZ() > maxSpan)) {
             messageService.send(player, "expand-max-span-reached", Map.of("%max_span%", String.valueOf(maxSpan)));
             return;

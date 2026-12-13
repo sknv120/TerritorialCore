@@ -52,10 +52,24 @@ custom-block:
   # 若对应阶位配置了 CraftEngine / ItemsAdder 且已启用对应插件，则自动交由它们接管
   display-overlay:
     enabled: true
+    # 外观模式:
+    # CUSTOM_MODEL -> 渲染 packs/TerritorialCore-ResourcePack.zip 中的 4 套原创 16x16 贴图 3D 核心模型（需加载资源包）
+    # COMPOSITE_3D -> 零资源包多实体 BlockDisplay 拼接 3D 核心（完全不需要客户端资源包，永不黑紫）
+    mode: CUSTOM_MODEL
     # 碰撞底座方块材质（默认 BARRIER 隐形碰撞箱，完全不穿模且支持生存模式左键敲击确认/右键打开GUI）
     base-material: BARRIER
     # 是否给自定义核心 3D 模型开启自发光亮度
     ambient-glow: true
+
+resource-pack:
+  # 玩家进服时自动通过 Paper 1.21 原生 addResourcePack 多包叠加下发领地核心材质包（不会顶掉服务器其他材质包）
+  # 若国内玩家访问 GitHub Raw 较慢，可将 packs/TerritorialCore-ResourcePack.zip 上传至你自己的直链/CDN 并替换 url
+  enabled: true
+  url: "https://raw.githubusercontent.com/sknv120/TerritorialCore/main/packs/TerritorialCore-ResourcePack.zip"
+  sha1: "aeaf236c9a69118941267b077e4868a130f035ac"
+  # 是否强制要求玩家接受该资源包（false = 弹窗提示可选）
+  required: false
+  prompt: "<gradient:#38bdf8:#6366f1><bold>TerritorialCore</bold></gradient> &f请接受轻量化领地核心材质包 (10KB) 以正常显示自定义 3D 核心方块！"
 
 custom-expand:
   # 是否在管理 GUI 中启用「自定义方向扩展」按钮
@@ -74,11 +88,11 @@ custom-expand:
   countdown-seconds: 3
   # 聊天栏等待输入格数的超时时间（秒）
   input-timeout-seconds: 30
-  # 单次允许延伸的最小 / 最大格数
+  # 单次允许延伸的最小 / 最大格数（max-blocks-per-operation 设为 0 表示不限制）
   min-blocks: 1
-  max-blocks-per-operation: 32
-  # 扩展后单边最大长度上限（拥有 territorialcore.place.ignore 可跳过）
-  max-territory-span: 256
+  max-blocks-per-operation: 512
+  # 扩展后单边最大长度上限（设为 0 表示不限制；拥有 territorialcore.place.ignore 也可跳过）
+  max-territory-span: 2048
   # 扩展支付的费用是否累加进核心拆除退款基数
   add-to-refund: true
   # 当领地非全高度 (ignore-y: false) 时，是否允许抬头/低头向上下延伸

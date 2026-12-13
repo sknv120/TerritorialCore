@@ -84,3 +84,4 @@ messages:
   expand-collision: "%prefix%&c扩展后的领地范围与已有领地 &e%collision% &c发生重叠，已用粒子标出边界！"
   expand-failed: "%prefix%&c自定义方向扩展失败: &f%reason% &7（费用已自动退还）"
   expand-success: "%prefix%&a成功将领地 &f%territory% &a沿 &b%direction% &a延伸 &e%blocks% 格&a！花费 &e%price%&a，当前尺寸: &b%new_size%"
+  resource-pack-failed: "%prefix%&e领地核心自定义材质包下载失败（可能因当前网络访问直链受限），如需显示自定义贴图可手动安装 TerritorialCore-ResourcePack.zip 或联系服主更换加速直链。"

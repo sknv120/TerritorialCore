@@ -314,6 +314,37 @@ public final class ConfigManager {
         return mainConfig.getBoolean("custom-block.display-overlay.ambient-glow", true);
     }
 
+    @NotNull
+    public String getDisplayOverlayMode() {
+        return mainConfig.getString("custom-block.display-overlay.mode", "CUSTOM_MODEL").trim().toUpperCase(Locale.ROOT);
+    }
+
+    // ---- 资源包自动下发配置 ----
+
+    public boolean isResourcePackAutoSendEnabled() {
+        return mainConfig.getBoolean("resource-pack.enabled", true);
+    }
+
+    @NotNull
+    public String getResourcePackUrl() {
+        return mainConfig.getString("resource-pack.url", "").trim();
+    }
+
+    @NotNull
+    public String getResourcePackSha1() {
+        return mainConfig.getString("resource-pack.sha1", "").trim();
+    }
+
+    public boolean isResourcePackRequired() {
+        return mainConfig.getBoolean("resource-pack.required", false);
+    }
+
+    @NotNull
+    public String getResourcePackPrompt() {
+        return mainConfig.getString("resource-pack.prompt",
+                "<gradient:#38bdf8:#6366f1><bold>TerritorialCore</bold></gradient> &f请加载轻量化核心材质包以正常显示自定义 3D 领地核心方块！");
+    }
+
     // ---- 自定义方向扩展配置 ----
 
     public boolean isCustomExpandEnabled() {
@@ -350,12 +381,14 @@ public final class ConfigManager {
         return Math.max(1, mainConfig.getInt("custom-expand.min-blocks", 1));
     }
 
+    /** 单次允许扩展最大格数；<= 0 表示不限制 */
     public int getCustomExpandMaxBlocksPerOp() {
-        return Math.max(1, mainConfig.getInt("custom-expand.max-blocks-per-operation", 32));
+        return mainConfig.getInt("custom-expand.max-blocks-per-operation", 512);
     }
 
+    /** 扩展后单边最大长度；<= 0 表示不限制 */
     public int getCustomExpandMaxTerritorySpan() {
-        return Math.max(16, mainConfig.getInt("custom-expand.max-territory-span", 256));
+        return mainConfig.getInt("custom-expand.max-territory-span", 2048);
     }
 
     public boolean isCustomExpandAddToRefund() {

@@ -276,10 +276,14 @@ public final class GuiManager implements Listener {
             String formulaText = configManager.getCustomExpandFormula() == ExpandFormulaMode.PER_AREA
                     ? "新增面积 × 单价 × 倍率"
                     : "延伸格数 × 单价 × 倍率";
+            int maxOp = configManager.getCustomExpandMaxBlocksPerOp();
+            String rangeLabel = maxOp > 0
+                    ? configManager.getCustomExpandMinBlocks() + "~" + maxOp + " 格"
+                    : "≥" + configManager.getCustomExpandMinBlocks() + " 格 (不限上限)";
             inv.setItem(22, makeButton(player, Material.SPYGLASS,
                     "<gradient:#06b6d4:#3b82f6><bold>自定义方向扩展</bold></gradient>",
                     List.of(
-                            "&7点击后在聊天栏输入延伸格数 (&f" + configManager.getCustomExpandMinBlocks() + "~" + configManager.getCustomExpandMaxBlocksPerOp() + " 格&7)",
+                            "&7点击后在聊天栏输入延伸格数 (&f" + rangeLabel + "&7)",
                             "&7随后倒计时 &e" + configManager.getCustomExpandCountdownSeconds() + " 秒&7，面朝哪个方向就往哪延伸！",
                             "&8&m------------------------",
                             "&7计费模式: &f" + formulaText,

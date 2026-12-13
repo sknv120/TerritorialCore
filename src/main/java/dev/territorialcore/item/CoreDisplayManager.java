@@ -8,7 +8,9 @@ import dev.territorialcore.scheduler.PlatformScheduler;
 import dev.territorialcore.storage.CoreRepository;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.ItemDisplay;
@@ -21,7 +23,9 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.AxisAngle4f;
 import org.joml.Vector3f;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -40,7 +44,7 @@ public final class CoreDisplayManager {
     private final CoreRepository repository;
     private final NamespacedKey displayCoreKey;
 
-    private final Map<UUID, UUID> coreToEntity = new ConcurrentHashMap<>();
+    private final Map<UUID, List<UUID>> coreToEntities = new ConcurrentHashMap<>();
     private final Map<UUID, Location> coreToLastLoc = new ConcurrentHashMap<>();
 
     public CoreDisplayManager(
@@ -100,59 +104,107 @@ public final class CoreDisplayManager {
         }
 
         boolean bright = configManager.isDisplayOverlayRotateEnabled();
+        boolean useComposite = "COMPOSITE_3D".equalsIgnoreCase(configManager.getDisplayOverlayMode()) || !spec.hasItemModel();
+        String tierIdLower = core.getTierId().toLowerCase(Locale.ROOT);
+
         scheduler.runAtLocation(center, () -> {
             if (!center.isChunkLoaded()) {
                 return;
             }
-            ItemDisplay existing = findTrackedDisplay(core.getId(), center);
-            if (existing != null && existing.isValid()) {
-                existing.setItemStack(displayItem);
-                coreToEntity.put(core.getId(), existing.getUniqueId());
-                coreToLastLoc.put(core.getId(), center);
-                return;
+            cleanupEntitiesNear(core.getId(), center);
+
+            List<UUID> spawnedIds = new ArrayList<>();
+            if (useComposite) {
+                // 零资源包绝不黑紫的 3D 拼接核心：深板岩基座 + 顶盖 + 中心45度旋转能量晶核
+                Material frameMat = Material.POLISHED_DEEPSLATE;
+                Material crystalMat = switch (tierIdLower) {
+                    case "tier1" -> Material.EMERALD_BLOCK;
+                    case "tier2" -> Material.DIAMOND_BLOCK;
+                    case "tier3" -> Material.GOLD_BLOCK;
+                    default -> Material.AMETHYST_BLOCK;
+                };
+                Material trimMat = switch (tierIdLower) {
+                    case "tier1" -> Material.SEA_LANTERN;
+                    case "tier2" -> Material.PRISMARINE_BRICKS;
+                    case "tier3" -> Material.GILDED_BLACKSTONE;
+                    default -> Material.CRYING_OBSIDIAN;
+                };
+                spawnedIds.add(spawnBlockPart(center, frameMat, -0.5f, -0.5f, -0.5f, 1.0f, 0.22f, 1.0f, 0f, bright, core.getId()));
+                spawnedIds.add(spawnBlockPart(center, trimMat, -0.45f, 0.28f, -0.45f, 0.9f, 0.22f, 0.9f, 0f, bright, core.getId()));
+                spawnedIds.add(spawnBlockPart(center, crystalMat, 0f, -0.22f, -0.35f, 0.5f, 0.5f, 0.5f, (float) Math.toRadians(45), bright, core.getId()));
+            } else {
+                ItemDisplay spawned = center.getWorld().spawn(center, ItemDisplay.class, display -> {
+                    display.setItemStack(displayItem);
+                    display.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
+                    display.setBillboard(Display.Billboard.FIXED);
+                    display.setTransformation(new Transformation(
+                            new Vector3f(0f, 0f, 0f),
+                            new AxisAngle4f(0f, 0f, 1f, 0f),
+                            new Vector3f(1.002f, 1.002f, 1.002f),
+                            new AxisAngle4f(0f, 0f, 1f, 0f)
+                    ));
+                    if (bright) {
+                        display.setBrightness(new Display.Brightness(15, 15));
+                    }
+                    display.setViewRange(1.5f);
+                    display.setPersistent(false);
+                    display.getPersistentDataContainer().set(displayCoreKey, PersistentDataType.STRING, core.getId().toString());
+                });
+                spawnedIds.add(spawned.getUniqueId());
             }
 
-            ItemDisplay spawned = center.getWorld().spawn(center, ItemDisplay.class, display -> {
-                display.setItemStack(displayItem);
-                display.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
-                display.setBillboard(Display.Billboard.FIXED);
-                display.setTransformation(new Transformation(
-                        new Vector3f(0f, 0f, 0f),
-                        new AxisAngle4f(0f, 0f, 1f, 0f),
-                        new Vector3f(1.002f, 1.002f, 1.002f),
-                        new AxisAngle4f(0f, 0f, 1f, 0f)
-                ));
-                if (bright) {
-                    display.setBrightness(new Display.Brightness(15, 15));
-                }
-                display.setViewRange(1.5f);
-                display.setPersistent(false);
-                display.getPersistentDataContainer().set(displayCoreKey, PersistentDataType.STRING, core.getId().toString());
-            });
-            coreToEntity.put(core.getId(), spawned.getUniqueId());
+            coreToEntities.put(core.getId(), spawnedIds);
             coreToLastLoc.put(core.getId(), center);
         });
     }
 
-    @Nullable
-    private ItemDisplay findTrackedDisplay(@NotNull UUID coreId, @NotNull Location near) {
-        UUID entityId = coreToEntity.get(coreId);
-        if (entityId != null) {
-            Entity entity = Bukkit.getEntity(entityId);
-            if (entity instanceof ItemDisplay id && id.isValid()) {
-                return id;
+    private UUID spawnBlockPart(
+            @NotNull Location center,
+            @NotNull Material material,
+            float tx, float ty, float tz,
+            float sx, float sy, float sz,
+            float rotYRad,
+            boolean bright,
+            @NotNull UUID coreId
+    ) {
+        BlockDisplay part = center.getWorld().spawn(center, BlockDisplay.class, display -> {
+            display.setBlock(material.createBlockData());
+            display.setBillboard(Display.Billboard.FIXED);
+            display.setTransformation(new Transformation(
+                    new Vector3f(tx, ty, tz),
+                    new AxisAngle4f(rotYRad, 0f, 1f, 0f),
+                    new Vector3f(sx, sy, sz),
+                    new AxisAngle4f(0f, 0f, 1f, 0f)
+            ));
+            if (bright) {
+                display.setBrightness(new Display.Brightness(15, 15));
             }
-        }
-        String coreIdStr = coreId.toString();
-        for (Entity entity : near.getWorld().getNearbyEntities(near, 1.2, 1.2, 1.2)) {
-            if (entity instanceof ItemDisplay id) {
-                String tag = id.getPersistentDataContainer().get(displayCoreKey, PersistentDataType.STRING);
-                if (coreIdStr.equals(tag)) {
-                    return id;
+            display.setViewRange(1.5f);
+            display.setPersistent(false);
+            display.getPersistentDataContainer().set(displayCoreKey, PersistentDataType.STRING, coreId.toString());
+        });
+        return part.getUniqueId();
+    }
+
+    private void cleanupEntitiesNear(@NotNull UUID coreId, @NotNull Location near) {
+        List<UUID> tracked = coreToEntities.remove(coreId);
+        if (tracked != null) {
+            for (UUID eid : tracked) {
+                Entity e = Bukkit.getEntity(eid);
+                if (e != null && e.isValid()) {
+                    e.remove();
                 }
             }
         }
-        return null;
+        String coreIdStr = coreId.toString();
+        for (Entity entity : near.getWorld().getNearbyEntities(near, 1.5, 1.5, 1.5)) {
+            if (entity instanceof Display d) {
+                String tag = d.getPersistentDataContainer().get(displayCoreKey, PersistentDataType.STRING);
+                if (coreIdStr.equals(tag)) {
+                    d.remove();
+                }
+            }
+        }
     }
 
     public void remove(@NotNull PlacedCore core) {
@@ -172,31 +224,35 @@ public final class CoreDisplayManager {
     }
 
     private void removeAt(@NotNull UUID coreId, @Nullable Location loc) {
-        UUID entityId = coreToEntity.remove(coreId);
+        List<UUID> tracked = coreToEntities.remove(coreId);
         if (loc != null && loc.getWorld() != null) {
             String coreIdStr = coreId.toString();
             scheduler.runAtLocation(loc, () -> {
-                if (entityId != null) {
-                    Entity entity = Bukkit.getEntity(entityId);
-                    if (entity != null && entity.isValid()) {
-                        entity.remove();
+                if (tracked != null) {
+                    for (UUID eid : tracked) {
+                        Entity e = Bukkit.getEntity(eid);
+                        if (e != null && e.isValid()) {
+                            e.remove();
+                        }
                     }
                 }
                 if (loc.isChunkLoaded()) {
-                    for (Entity entity : loc.getWorld().getNearbyEntities(loc, 1.2, 1.2, 1.2)) {
-                        if (entity instanceof ItemDisplay id) {
-                            String tag = id.getPersistentDataContainer().get(displayCoreKey, PersistentDataType.STRING);
+                    for (Entity entity : loc.getWorld().getNearbyEntities(loc, 1.5, 1.5, 1.5)) {
+                        if (entity instanceof Display d) {
+                            String tag = d.getPersistentDataContainer().get(displayCoreKey, PersistentDataType.STRING);
                             if (coreIdStr.equals(tag)) {
-                                id.remove();
+                                d.remove();
                             }
                         }
                     }
                 }
             });
-        } else if (entityId != null) {
-            Entity entity = Bukkit.getEntity(entityId);
-            if (entity != null) {
-                scheduler.runAtEntity(entity, entity::remove);
+        } else if (tracked != null) {
+            for (UUID eid : tracked) {
+                Entity entity = Bukkit.getEntity(eid);
+                if (entity != null) {
+                    scheduler.runAtEntity(entity, entity::remove);
+                }
             }
         }
     }
@@ -205,7 +261,7 @@ public final class CoreDisplayManager {
         for (UUID id : List.copyOf(coreToLastLoc.keySet())) {
             removeById(id);
         }
-        for (UUID id : List.copyOf(coreToEntity.keySet())) {
+        for (UUID id : List.copyOf(coreToEntities.keySet())) {
             removeById(id);
         }
     }

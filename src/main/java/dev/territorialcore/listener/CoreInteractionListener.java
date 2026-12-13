@@ -29,13 +29,19 @@ import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerResourcePackStatusEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
+import java.nio.charset.StandardCharsets;
+import java.util.HexFormat;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * 领地核心交互与保护事件监听器：
@@ -234,6 +240,58 @@ public final class CoreInteractionListener implements Listener {
                     hologramManager.refresh(core);
                 }
             }
+        }
+    }
+
+    @EventHandler
+    public void onPlayerJoin(@NotNull PlayerJoinEvent event) {
+        if (!configManager.isResourcePackAutoSendEnabled()) {
+            return;
+        }
+        String url = configManager.getResourcePackUrl();
+        if (url.isBlank()) {
+            return;
+        }
+        Player player = event.getPlayer();
+        UUID packUuid = UUID.nameUUIDFromBytes(("territorialcore:" + url).getBytes(StandardCharsets.UTF_8));
+        byte[] sha1Bytes = parseSha1(configManager.getResourcePackSha1());
+        var prompt = messageService.parse(player, configManager.getResourcePackPrompt(), Map.of());
+        boolean required = configManager.isResourcePackRequired();
+
+        // 延迟触发，避免在登录握手瞬间与代理/其他插件冲突；使用 addResourcePack 多包叠加不覆盖其他材质包
+        scheduler.runAtEntity(player, () -> {
+            if (!player.isOnline()) return;
+            try {
+                player.addResourcePack(packUuid, url, sha1Bytes, prompt, required);
+            } catch (Throwable ignored) {
+                // 忽略异常防止阻塞进服
+            }
+        });
+    }
+
+    @EventHandler
+    public void onResourcePackStatus(@NotNull PlayerResourcePackStatusEvent event) {
+        if (!configManager.isResourcePackAutoSendEnabled()) return;
+        String url = configManager.getResourcePackUrl();
+        if (url.isBlank()) return;
+        UUID packUuid = UUID.nameUUIDFromBytes(("territorialcore:" + url).getBytes(StandardCharsets.UTF_8));
+        if (!packUuid.equals(event.getID())) {
+            return;
+        }
+        if (event.getStatus() == PlayerResourcePackStatusEvent.Status.FAILED_DOWNLOAD
+                || event.getStatus() == PlayerResourcePackStatusEvent.Status.FAILED_RELOAD) {
+            messageService.send(event.getPlayer(), "resource-pack-failed");
+        }
+    }
+
+    private byte[] parseSha1(@NotNull String hex) {
+        if (hex.length() != 40) {
+            return null;
+        }
+        try {
+            return HexFormat.of().parseHex(hex);
+        } catch (IllegalArgumentException ignored) {
+            return null;
         }
     }
 
