@@ -85,7 +85,11 @@ public final class CustomBlockHook {
             }
         }
         Block block = location.getBlock();
-        block.setType(spec.fallbackMaterial(), true);
+        if (spec.displayOverlayEnabled()) {
+            block.setType(spec.overlayBaseMaterial(), true);
+        } else {
+            block.setType(spec.fallbackMaterial(), true);
+        }
     }
 
     /**

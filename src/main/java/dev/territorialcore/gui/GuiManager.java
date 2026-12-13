@@ -3,6 +3,7 @@ package dev.territorialcore.gui;
 import dev.territorialcore.config.ConfigManager;
 import dev.territorialcore.config.CoreTier;
 import dev.territorialcore.config.CurrencyType;
+import dev.territorialcore.config.ExpandFormulaMode;
 import dev.territorialcore.config.MessageService;
 import dev.territorialcore.economy.EconomyService;
 import dev.territorialcore.item.CoreItemService;
@@ -136,8 +137,8 @@ public final class GuiManager implements Listener {
                 List<String> extra = new ArrayList<>();
                 extra.add("&8&m------------------------");
                 extra.add("&7范围大小: &b" + tier.formatSize());
-                extra.add("&7购买价格: &e" + economyService.format(tier.currency(), tier.price()));
-                extra.add("&7当前余额: &a" + economyService.format(tier.currency(), economyService.getBalance(player, tier.currency())));
+                extra.add("&7购买价格: &e" + economyService.formatPrice(tier.currency(), tier.price()));
+                extra.add("&7当前余额: &a" + economyService.formatBalance(tier.currency(), economyService.getBalance(player, tier.currency())));
                 if (tier.moneyBack()) {
                     extra.add("&7拆除退款: &a" + (int) Math.round(tier.refundRatio() * 100) + "%");
                 }
@@ -249,34 +250,58 @@ public final class GuiManager implements Listener {
             coreService.beginMoveMode(player, latest);
         });
 
-        // Slot 21: 原位升阶核心
+        // Slot 20: 原位升阶核心
         CoreTier nextTier = (tier != null && tier.canUpgrade()) ? configManager.getTier(tier.nextTierId()) : null;
         if (nextTier != null) {
             CurrencyType upCurr = tier.effectiveUpgradeCurrency();
-            inv.setItem(21, makeButton(player, Material.ANVIL,
+            inv.setItem(20, makeButton(player, Material.ANVIL,
                     "<gradient:#22c55e:#10b981><bold>原位升阶核心</bold></gradient>",
                     List.of(
                             "&7当前阶位: &f" + tier.displayName() + " &8(" + tier.formatSize() + ")",
                             "&7下一阶位: &a" + nextTier.displayName() + " &8(" + nextTier.formatSize() + ")",
-                            "&7升阶差价: &e" + economyService.format(upCurr, tier.upgradePrice()),
+                            "&7升阶差价: &e" + economyService.formatPrice(upCurr, tier.upgradePrice()),
                             "",
                             "&a▶ 点击确认升阶并原地扩大领地"
                     )));
-            holder.onClick(21, () -> openUpgradeConfirmMenu(player, latest, tier, nextTier));
+            holder.onClick(20, () -> openUpgradeConfirmMenu(player, latest, tier, nextTier));
         } else {
-            inv.setItem(21, makeButton(player, Material.BARRIER,
+            inv.setItem(20, makeButton(player, Material.BARRIER,
                     "&7已达最高阶位",
                     List.of("&7当前领地核心已经是最高阶位，无法继续升阶。")));
         }
 
-        // Slot 23: 回收/拆除领地核心
+        // Slot 22: 自定义方向扩展
+        if (configManager.isCustomExpandEnabled()) {
+            double totalMult = configManager.getCustomExpandGlobalMultiplier() * (tier != null ? tier.expandMultiplier() : 1.0);
+            String formulaText = configManager.getCustomExpandFormula() == ExpandFormulaMode.PER_AREA
+                    ? "新增面积 × 单价 × 倍率"
+                    : "延伸格数 × 单价 × 倍率";
+            inv.setItem(22, makeButton(player, Material.SPYGLASS,
+                    "<gradient:#06b6d4:#3b82f6><bold>自定义方向扩展</bold></gradient>",
+                    List.of(
+                            "&7点击后在聊天栏输入延伸格数 (&f" + configManager.getCustomExpandMinBlocks() + "~" + configManager.getCustomExpandMaxBlocksPerOp() + " 格&7)",
+                            "&7随后倒计时 &e" + configManager.getCustomExpandCountdownSeconds() + " 秒&7，面朝哪个方向就往哪延伸！",
+                            "&8&m------------------------",
+                            "&7计费模式: &f" + formulaText,
+                            "&7基础单价: &e" + economyService.formatPrice(configManager.getCustomExpandCurrency(), configManager.getCustomExpandBasePrice()),
+                            "&7综合倍率: &b×" + String.format(java.util.Locale.ROOT, "%.2f", totalMult),
+                            "",
+                            "&b▶ 点击开始自定义方向扩展"
+                    )));
+            holder.onClick(22, () -> {
+                player.closeInventory();
+                coreService.beginCustomExpand(player, latest);
+            });
+        }
+
+        // Slot 24: 回收/拆除领地核心
         List<String> recycleLore = new ArrayList<>();
         recycleLore.add("&c拆除核心并同步删除绑定领地");
         if (tier != null) {
             if (tier.moneyBack() && latest.getPaidAmount() > 0 && tier.refundRatio() > 0) {
                 CurrencyType curr = CurrencyType.fromString(latest.getPaidCurrency());
                 double refund = latest.getPaidAmount() * tier.refundRatio();
-                recycleLore.add("&7预计退款: &e" + economyService.format(curr, refund));
+                recycleLore.add("&7预计退款: &e" + economyService.formatBalance(curr, refund));
             }
             if (tier.returnItemOnRecycle()) {
                 recycleLore.add("&7返还物品: &b" + tier.displayName());
@@ -284,8 +309,8 @@ public final class GuiManager implements Listener {
         }
         recycleLore.add("");
         recycleLore.add("&c▶ 点击进入拆除二次确认");
-        inv.setItem(23, makeButton(player, Material.TNT, "&c&l回收/拆除领地核心", recycleLore));
-        holder.onClick(23, () -> openRecycleConfirmMenu(player, latest));
+        inv.setItem(24, makeButton(player, Material.TNT, "&c&l回收/拆除领地核心", recycleLore));
+        holder.onClick(24, () -> openRecycleConfirmMenu(player, latest));
 
         // Slot 31: 关闭菜单
         inv.setItem(31, makeButton(player, Material.DARK_OAK_DOOR, "&7关闭菜单", List.of("&8点击退出")));

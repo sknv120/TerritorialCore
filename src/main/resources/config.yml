@@ -47,6 +47,43 @@ move:
   # 进入「领地内移动核心」模式后的超时时间（秒）
   timeout-seconds: 60
 
+custom-block:
+  # 原生零前置 3D 自定义方块外观覆盖（配合 packs/TerritorialCore-ResourcePack.zip 彻底摆脱原版方块贴图）
+  # 若对应阶位配置了 CraftEngine / ItemsAdder 且已启用对应插件，则自动交由它们接管
+  display-overlay:
+    enabled: true
+    # 碰撞底座方块材质（默认 BARRIER 隐形碰撞箱，完全不穿模且支持生存模式左键敲击确认/右键打开GUI）
+    base-material: BARRIER
+    # 是否给自定义核心 3D 模型开启自发光亮度
+    ambient-glow: true
+
+custom-expand:
+  # 是否在管理 GUI 中启用「自定义方向扩展」按钮
+  enabled: true
+  # 计费公式模式:
+  # PER_AREA  -> 新增平面面积 × 单价 × 全局倍率 × 阶位倍率 (推荐，防止宽领地与细长领地同价)
+  # PER_BLOCK -> 延伸格数 × 单价 × 全局倍率 × 阶位倍率 (纯线性按格数计费)
+  formula: PER_AREA
+  # 扩展使用的货币类型: VAULT / PLAYER_POINTS / EXP_POINTS / EXP_LEVEL / FREE
+  currency: VAULT
+  # 基础单价（PER_AREA 模式下为每新增 1 格平面面积的价格；PER_BLOCK 模式下为每延伸 1 格的价格）
+  base-price: 10.0
+  # 全局倍率（最终倍率 = 全局倍率 × cores.yml 中单阶核心的 expand.multiplier）
+  multiplier: 1.0
+  # 输入格数后，留给玩家调整面朝方向的倒计时秒数
+  countdown-seconds: 3
+  # 聊天栏等待输入格数的超时时间（秒）
+  input-timeout-seconds: 30
+  # 单次允许延伸的最小 / 最大格数
+  min-blocks: 1
+  max-blocks-per-operation: 32
+  # 扩展后单边最大长度上限（拥有 territorialcore.place.ignore 可跳过）
+  max-territory-span: 256
+  # 扩展支付的费用是否累加进核心拆除退款基数
+  add-to-refund: true
+  # 当领地非全高度 (ignore-y: false) 时，是否允许抬头/低头向上下延伸
+  allow-vertical-when-not-ignore-y: true
+
 protection:
   # 防止 TNT / 苦力怕 / 凋灵等爆炸破坏领地核心方块
   prevent-explosions: true

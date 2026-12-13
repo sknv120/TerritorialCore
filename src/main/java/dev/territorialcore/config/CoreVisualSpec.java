@@ -7,11 +7,16 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * 领地核心方块与物品外观定义：支持原版方块、CustomModelData、头颅 Base64、ItemsAdder、CraftEngine。
+ * 领地核心方块与物品外观定义：
+ * 优先支持 Paper 1.21 原生 item_model + ItemDisplay 3D 自定义方块覆盖、CraftEngine、ItemsAdder、
+ * CustomModelData 与自定义头颅 Base64，尽量彻底替代原版方块外观。
  */
 public record CoreVisualSpec(
         @NotNull Material fallbackMaterial,
         int customModelData,
+        @Nullable String itemModel,
+        boolean displayOverlayEnabled,
+        @NotNull Material overlayBaseMaterial,
         @Nullable String skullBase64,
         @Nullable String itemsAdderId,
         @Nullable String craftEngineId,
@@ -19,6 +24,10 @@ public record CoreVisualSpec(
         @NotNull List<String> lore,
         boolean glow
 ) {
+    public boolean hasItemModel() {
+        return itemModel != null && !itemModel.isBlank();
+    }
+
     public boolean hasItemsAdder() {
         return itemsAdderId != null && !itemsAdderId.isBlank();
     }

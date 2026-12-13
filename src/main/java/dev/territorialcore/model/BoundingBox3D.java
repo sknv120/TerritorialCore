@@ -114,6 +114,60 @@ public final class BoundingBox3D {
         return (long) getLengthX() * getHeightY() * getLengthZ();
     }
 
+    /**
+     * 沿指定方向向外延伸指定格数，并裁剪在世界合法高度范围内。
+     */
+    @NotNull
+    public BoundingBox3D expand(@NotNull ExpandDirection direction, int blocks, int worldMinY, int worldMaxY) {
+        int amt = Math.max(0, blocks);
+        int nMinX = minX;
+        int nMinY = minY;
+        int nMinZ = minZ;
+        int nMaxX = maxX;
+        int nMaxY = maxY;
+        int nMaxZ = maxZ;
+
+        switch (direction) {
+            case NORTH -> nMinZ -= amt;
+            case SOUTH -> nMaxZ += amt;
+            case EAST -> nMaxX += amt;
+            case WEST -> nMinX -= amt;
+            case UP -> nMaxY = Math.min(worldMaxY, nMaxY + amt);
+            case DOWN -> nMinY = Math.max(worldMinY, nMinY - amt);
+        }
+        return new BoundingBox3D(worldName, nMinX, nMinY, nMinZ, nMaxX, nMaxY, nMaxZ);
+    }
+
+    /**
+     * 与另一个同世界坐标盒取外包并集（确保核心原位升阶不会缩减玩家此前手动扩展出的边界）。
+     */
+    @NotNull
+    public BoundingBox3D union(@NotNull BoundingBox3D other) {
+        return new BoundingBox3D(
+                worldName,
+                Math.min(this.minX, other.minX),
+                Math.min(this.minY, other.minY),
+                Math.min(this.minZ, other.minZ),
+                Math.max(this.maxX, other.maxX),
+                Math.max(this.maxY, other.maxY),
+                Math.max(this.maxZ, other.maxZ)
+        );
+    }
+
+    /**
+     * 计算沿指定方向延伸每 1 格所新增的垂直截面参考边长/面积系数：
+     * - 东西延伸 (+X/-X)：垂直边长为当前 Z 边长
+     * - 南北延伸 (+Z/-Z)：垂直边长为当前 X 边长
+     * - 上下延伸 (+Y/-Y)：按水平平面最大边长计算（避免乘积过大）
+     */
+    public long getExpansionPerpendicularSpan(@NotNull ExpandDirection direction) {
+        return switch (direction) {
+            case EAST, WEST -> getLengthZ();
+            case NORTH, SOUTH -> getLengthX();
+            case UP, DOWN -> Math.max(getLengthX(), getLengthZ());
+        };
+    }
+
     public boolean contains(@NotNull String world, int x, int y, int z) {
         return worldName.equalsIgnoreCase(world)
                 && x >= minX && x <= maxX

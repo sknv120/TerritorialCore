@@ -29,9 +29,11 @@ jobs:
       - name: Build and Test
         run: ./gradlew clean test build --no-daemon --stacktrace
 
-      - name: Upload Plugin JAR
+      - name: Upload Plugin JAR & Resource Pack
         uses: actions/upload-artifact@v4
         with:
-          name: TerritorialCore-jar
-          path: build/libs/TerritorialCore-*.jar
+          name: TerritorialCore-release
+          path: |
+            build/libs/TerritorialCore-*.jar
+            packs/TerritorialCore-ResourcePack.zip
           if-no-files-found: error

@@ -96,11 +96,14 @@ public final class ConfigManager {
         if (sec == null) {
             this.supplementCoreVisual = new CoreVisualSpec(
                     Material.LODESTONE,
-                    0,
+                    10004,
+                    "territorialcore:core_supplement",
+                    true,
+                    Material.BARRIER,
                     null,
                     null,
                     null,
-                    "<gradient:#38bdf8:#818cf8><bold>补充领地核心</bold></gradient>",
+                    "<gradient:#a855f7:#6366f1><bold>补充领地核心</bold></gradient>",
                     List.of(
                             "&7放置在你已拥有但尚未绑定核心的领地内",
                             "&7即可快速绑定并开启核心右键管理功能！"
@@ -148,6 +151,7 @@ public final class ConfigManager {
                     ? null
                     : CurrencyType.fromString(upgradeCurrencyRaw);
             double upgradePrice = Math.max(0.0, c.getDouble("upgrade.price", 0.0));
+            double expandMultiplier = Math.max(0.01, c.getDouble("expand.multiplier", 1.0));
 
             int shopSlot = c.getInt("shop.slot", -1);
             boolean showInShop = c.getBoolean("shop.enabled", true);
@@ -156,7 +160,7 @@ public final class ConfigManager {
             ConfigurationSection visualSec = c.getConfigurationSection("item");
             CoreVisualSpec visual = visualSec != null
                     ? parseVisual(visualSec, Material.BEACON, displayName)
-                    : new CoreVisualSpec(Material.BEACON, 0, null, null, null, displayName, List.of(), true);
+                    : new CoreVisualSpec(Material.BEACON, 0, null, true, Material.BARRIER, null, null, null, displayName, List.of(), true);
 
             List<String> hologramLines = c.isList("hologram.lines")
                     ? c.getStringList("hologram.lines")
@@ -195,6 +199,7 @@ public final class ConfigManager {
                     nextTierId,
                     upgradeCurrency,
                     upgradePrice,
+                    expandMultiplier,
                     shopSlot,
                     showInShop,
                     placePermission,
@@ -220,13 +225,22 @@ public final class ConfigManager {
             material = defaultMat;
         }
         int customModelData = sec.getInt("custom-model-data", 0);
+        String itemModel = sec.getString("item-model", "");
+        boolean displayOverlay = sec.getBoolean("display-overlay", isDefaultDisplayOverlayEnabled());
+        Material overlayBase = Material.matchMaterial(sec.getString("overlay-base-material", getDefaultOverlayBaseMaterial().name()));
+        if (overlayBase == null || !overlayBase.isBlock()) {
+            overlayBase = Material.BARRIER;
+        }
         String skullBase64 = sec.getString("skull-base64", "");
         String itemsAdderId = sec.getString("itemsadder-id", "");
         String craftEngineId = sec.getString("craftengine-id", "");
         String name = sec.getString("name", defaultName);
         List<String> lore = sec.getStringList("lore");
         boolean glow = sec.getBoolean("glow", false);
-        return new CoreVisualSpec(material, customModelData, skullBase64, itemsAdderId, craftEngineId, name, lore, glow);
+        return new CoreVisualSpec(
+                material, customModelData, itemModel, displayOverlay, overlayBase,
+                skullBase64, itemsAdderId, craftEngineId, name, lore, glow
+        );
     }
 
     // ---- 基础配置读取 ----
@@ -282,6 +296,74 @@ public final class ConfigManager {
 
     public int getMoveTimeoutSeconds() {
         return Math.max(10, mainConfig.getInt("move.timeout-seconds", 60));
+    }
+
+    // ---- 自定义方块外观覆盖 (ItemDisplay) ----
+
+    public boolean isDefaultDisplayOverlayEnabled() {
+        return mainConfig.getBoolean("custom-block.display-overlay.enabled", true);
+    }
+
+    @NotNull
+    public Material getDefaultOverlayBaseMaterial() {
+        Material mat = Material.matchMaterial(mainConfig.getString("custom-block.display-overlay.base-material", "BARRIER"));
+        return (mat != null && mat.isBlock()) ? mat : Material.BARRIER;
+    }
+
+    public boolean isDisplayOverlayRotateEnabled() {
+        return mainConfig.getBoolean("custom-block.display-overlay.ambient-glow", true);
+    }
+
+    // ---- 自定义方向扩展配置 ----
+
+    public boolean isCustomExpandEnabled() {
+        return mainConfig.getBoolean("custom-expand.enabled", true);
+    }
+
+    @NotNull
+    public ExpandFormulaMode getCustomExpandFormula() {
+        return ExpandFormulaMode.fromString(mainConfig.getString("custom-expand.formula", "PER_AREA"));
+    }
+
+    @NotNull
+    public CurrencyType getCustomExpandCurrency() {
+        return CurrencyType.fromString(mainConfig.getString("custom-expand.currency", "VAULT"));
+    }
+
+    public double getCustomExpandBasePrice() {
+        return Math.max(0.0, mainConfig.getDouble("custom-expand.base-price", 10.0));
+    }
+
+    public double getCustomExpandGlobalMultiplier() {
+        return Math.max(0.01, mainConfig.getDouble("custom-expand.multiplier", 1.0));
+    }
+
+    public int getCustomExpandCountdownSeconds() {
+        return Math.max(1, Math.min(15, mainConfig.getInt("custom-expand.countdown-seconds", 3)));
+    }
+
+    public int getCustomExpandInputTimeoutSeconds() {
+        return Math.max(10, mainConfig.getInt("custom-expand.input-timeout-seconds", 30));
+    }
+
+    public int getCustomExpandMinBlocks() {
+        return Math.max(1, mainConfig.getInt("custom-expand.min-blocks", 1));
+    }
+
+    public int getCustomExpandMaxBlocksPerOp() {
+        return Math.max(1, mainConfig.getInt("custom-expand.max-blocks-per-operation", 32));
+    }
+
+    public int getCustomExpandMaxTerritorySpan() {
+        return Math.max(16, mainConfig.getInt("custom-expand.max-territory-span", 256));
+    }
+
+    public boolean isCustomExpandAddToRefund() {
+        return mainConfig.getBoolean("custom-expand.add-to-refund", true);
+    }
+
+    public boolean isCustomExpandAllowVertical() {
+        return mainConfig.getBoolean("custom-expand.allow-vertical-when-not-ignore-y", true);
     }
 
     public boolean isHologramEnabledByDefault() {

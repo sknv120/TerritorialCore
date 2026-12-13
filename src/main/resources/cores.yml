@@ -9,12 +9,16 @@ supplement-core:
   # 若无法匹配最接近阶位时默认绑定的阶位ID
   default-tier: tier1
   material: LODESTONE
-  custom-model-data: 0
-  # 可选：填写 ItemsAdder 物品ID（例如 myitems:supplement_core）或 CraftEngine ID（例如 territorial:supplement_core）
+  custom-model-data: 10004
+  # MC 1.21.4+ 原生自定义模型 ID（配套 packs/TerritorialCore-ResourcePack.zip 零前置生效）
+  item-model: "territorialcore:core_supplement"
+  display-overlay: true
+  overlay-base-material: BARRIER
+  # 可选：填写 ItemsAdder 物品ID（例如 territorialcore:core_supplement）或 CraftEngine ID
   itemsadder-id: ""
   craftengine-id: ""
   skull-base64: ""
-  name: "<gradient:#38bdf8:#818cf8><bold>补充领地核心</bold></gradient>"
+  name: "<gradient:#a855f7:#6366f1><bold>✦ 补充紫晶棱柱核心 ✦</bold></gradient>"
   glow: true
   lore:
     - "&7放置在你已拥有但尚未绑定核心的领地内"
@@ -48,6 +52,9 @@ cores:
       # 升阶差价货币（留空则沿用本阶位 currency）
       currency: VAULT
       price: 2500
+    # 自定义方向扩展的阶位专属倍率（与 config.yml 的 custom-expand.multiplier 相乘）
+    expand:
+      multiplier: 1.0
     shop:
       enabled: true
       # 商店界面固定槽位（-1 表示自动顺排）
@@ -56,14 +63,18 @@ cores:
     permission: ""
     item:
       material: SEA_LANTERN
-      custom-model-data: 0
+      custom-model-data: 10001
+      # MC 1.21.4+ 原生自定义 3D 核心模型（需配套 packs/TerritorialCore-ResourcePack.zip）
+      item-model: "territorialcore:core_tier1"
+      display-overlay: true
+      overlay-base-material: BARRIER
       # 可选：自定义头颅材质 Base64（填写后自动转为头颅物品）
       skull-base64: ""
-      # 可选：ItemsAdder 自定义物品/方块 ID（如 "territorial:core_tier1"）
+      # 可选：ItemsAdder 自定义物品/方块 ID（如 "territorialcore:core_tier1"）
       itemsadder-id: ""
-      # 可选：CraftEngine 自定义物品/方块 ID（如 "territorial:core_tier1"）
+      # 可选：CraftEngine 自定义物品/方块 ID（如 "territorialcore:core_tier1"）
       craftengine-id: ""
-      name: "<gradient:#4ade80:#22c55e><bold>✦ 一阶领地核心 ✦</bold></gradient>"
+      name: "<gradient:#4ade80:#22c55e><bold>✦ 一阶翡翠符文核心 ✦</bold></gradient>"
       glow: true
       lore:
         - "&7放置即可一键创建 &a16×16 (全高度) &7领地！"
@@ -111,17 +122,22 @@ cores:
       next-tier: tier3
       currency: PLAYER_POINTS
       price: 100
+    expand:
+      multiplier: 1.25
     shop:
       enabled: true
       slot: 13
     permission: ""
     item:
       material: CONDUIT
-      custom-model-data: 0
+      custom-model-data: 10002
+      item-model: "territorialcore:core_tier2"
+      display-overlay: true
+      overlay-base-material: BARRIER
       skull-base64: ""
       itemsadder-id: ""
       craftengine-id: ""
-      name: "<gradient:#38bdf8:#6366f1><bold>✦ 二阶领地核心 ✦</bold></gradient>"
+      name: "<gradient:#38bdf8:#6366f1><bold>✦ 二阶海蓝星核 ✦</bold></gradient>"
       glow: true
       lore:
         - "&7放置即可一键创建 &b32×32 (全高度) &7中型领地！"
@@ -160,17 +176,22 @@ cores:
       next-tier: ""
       currency: PLAYER_POINTS
       price: 0
+    expand:
+      multiplier: 1.5
     shop:
       enabled: true
       slot: 15
     permission: ""
     item:
       material: BEACON
-      custom-model-data: 0
+      custom-model-data: 10003
+      item-model: "territorialcore:core_tier3"
+      display-overlay: true
+      overlay-base-material: BARRIER
       skull-base64: ""
       itemsadder-id: ""
       craftengine-id: ""
-      name: "<gradient:#facc15:#f97316><bold>✦ 三阶领地核心 ✦</bold></gradient>"
+      name: "<gradient:#facc15:#f97316><bold>✦ 三阶鎏金太阳核心 ✦</bold></gradient>"
       glow: true
       lore:
         - "&7放置即可一键创建 &664×64 (全高度) &7豪华大领地！"

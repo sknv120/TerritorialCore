@@ -140,9 +140,33 @@ public final class EconomyService {
 
     @NotNull
     public String format(@NotNull CurrencyType type, double amount) {
+        return formatPrice(type, amount);
+    }
+
+    /**
+     * 格式化商品/升阶/扩展价格：当价格 <= 0 或货币为 FREE 时显示“免费”。
+     */
+    @NotNull
+    public String formatPrice(@NotNull CurrencyType type, double amount) {
         if (type == CurrencyType.FREE || amount <= 0) {
             return configManager.getCurrencyDisplayName(CurrencyType.FREE);
         }
+        return formatExactAmount(type, amount);
+    }
+
+    /**
+     * 格式化玩家余额或数值：即使为 0 也真实显示 "0 金币" / "0 点券"，绝不误显示为“免费”。
+     */
+    @NotNull
+    public String formatBalance(@NotNull CurrencyType type, double amount) {
+        if (type == CurrencyType.FREE) {
+            return configManager.getCurrencyDisplayName(CurrencyType.FREE);
+        }
+        return formatExactAmount(type, Math.max(0.0, amount));
+    }
+
+    @NotNull
+    private String formatExactAmount(@NotNull CurrencyType type, double amount) {
         String num = switch (type) {
             case PLAYER_POINTS, EXP_POINTS, EXP_LEVEL -> String.valueOf((long) Math.ceil(amount));
             default -> MONEY_FORMAT.format(amount);

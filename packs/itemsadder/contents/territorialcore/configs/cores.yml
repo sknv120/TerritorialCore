@@ -1,0 +1,54 @@
+# ItemsAdder 领地核心自定义方块配置
+# 使用方式: 将 packs/itemsadder/contents/territorialcore 复制到 plugins/ItemsAdder/contents/territorialcore
+# 然后执行 /iazip，并在 TerritorialCore 的 cores.yml 中填写 itemsadder-id: "territorialcore:core_tier1" 等即可。
+info:
+  namespace: territorialcore
+items:
+  core_tier1:
+    display_name: "一阶翡翠符文核心"
+    resource:
+      generate: false
+      model_path: block/core_tier1
+    specific_properties:
+      block:
+        placed_model:
+          type: REAL_NOTE
+          break_particles: ITEM
+        hardness: 2.0
+        blast_resistance: 1200.0
+  core_tier2:
+    display_name: "二阶海蓝星核"
+    resource:
+      generate: false
+      model_path: block/core_tier2
+    specific_properties:
+      block:
+        placed_model:
+          type: REAL_NOTE
+          break_particles: ITEM
+        hardness: 2.5
+        blast_resistance: 1200.0
+  core_tier3:
+    display_name: "三阶鎏金太阳核心"
+    resource:
+      generate: false
+      model_path: block/core_tier3
+    specific_properties:
+      block:
+        placed_model:
+          type: REAL_NOTE
+          break_particles: ITEM
+        hardness: 3.0
+        blast_resistance: 1200.0
+  core_supplement:
+    display_name: "补充紫晶棱柱核心"
+    resource:
+      generate: false
+      model_path: block/core_supplement
+    specific_properties:
+      block:
+        placed_model:
+          type: REAL_NOTE
+          break_particles: ITEM
+        hardness: 2.0
+        blast_resistance: 1200.0

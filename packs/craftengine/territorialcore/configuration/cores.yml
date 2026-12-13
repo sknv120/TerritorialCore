@@ -1,0 +1,82 @@
+# CraftEngine 领地核心自定义方块与物品配置
+# 使用方式: 将 packs/craftengine/territorialcore 整个文件夹复制到 plugins/CraftEngine/resources/territorialcore
+# 然后执行 /ce reload，并在 TerritorialCore 的 cores.yml 中填写 craftengine-id: "territorialcore:core_tier1" 等即可。
+items:
+  territorialcore:core_tier1:
+    material: paper
+    model:
+      type: minecraft:model
+      path: territorialcore:block/core_tier1
+    behavior:
+      type: block_item
+      block: territorialcore:core_tier1
+  territorialcore:core_tier2:
+    material: paper
+    model:
+      type: minecraft:model
+      path: territorialcore:block/core_tier2
+    behavior:
+      type: block_item
+      block: territorialcore:core_tier2
+  territorialcore:core_tier3:
+    material: paper
+    model:
+      type: minecraft:model
+      path: territorialcore:block/core_tier3
+    behavior:
+      type: block_item
+      block: territorialcore:core_tier3
+  territorialcore:core_supplement:
+    material: paper
+    model:
+      type: minecraft:model
+      path: territorialcore:block/core_supplement
+    behavior:
+      type: block_item
+      block: territorialcore:core_supplement
+
+blocks:
+  territorialcore:core_tier1:
+    settings:
+      hardness: 2.0
+      resistance: 1200.0
+      sounds:
+        break: minecraft:block.amethyst_block.break
+        place: minecraft:block.beacon.activate
+    state:
+      auto-state: solid
+      model:
+        path: territorialcore:block/core_tier1
+  territorialcore:core_tier2:
+    settings:
+      hardness: 2.5
+      resistance: 1200.0
+      sounds:
+        break: minecraft:block.amethyst_block.break
+        place: minecraft:block.beacon.activate
+    state:
+      auto-state: solid
+      model:
+        path: territorialcore:block/core_tier2
+  territorialcore:core_tier3:
+    settings:
+      hardness: 3.0
+      resistance: 1200.0
+      sounds:
+        break: minecraft:block.amethyst_block.break
+        place: minecraft:block.beacon.activate
+    state:
+      auto-state: solid
+      model:
+        path: territorialcore:block/core_tier3
+  territorialcore:core_supplement:
+    settings:
+      hardness: 2.0
+      resistance: 1200.0
+      sounds:
+        break: minecraft:block.amethyst_block.break
+        place: minecraft:block.beacon.activate
+    state:
+      auto-state: solid
+      model:
+        path: territorialcore:block/core_supplement

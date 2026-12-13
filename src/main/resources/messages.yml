@@ -69,3 +69,18 @@ messages:
   highlight-started: "%prefix%&b已点亮当前领地边界粒子预览，持续 &e%seconds% &b秒。"
   flag-toggled: "%prefix%&a已将权限 &f%flag% &a切换为 %state%&a。"
   flag-toggle-failed: "%prefix%&c切换权限 &f%flag% &c失败（当前领地插件可能不支持该标志名）。"
+
+  # 自定义方向扩展
+  expand-disabled: "%prefix%&c管理员已关闭自定义方向扩展功能。"
+  expand-input-prompt: "%prefix%&b请输入要延伸的格数 (&f%min%~%max%&b，&e%seconds%秒&b内有效，输入 &ecancel &b取消)。&7计费: %formula% | 单价: &e%base_price% &7| 倍率: &b×%multiplier%"
+  expand-input-expired: "%prefix%&c自定义扩展输入超时，已自动取消。"
+  expand-cancelled: "%prefix%&7已取消自定义方向扩展。"
+  expand-invalid-number: "%prefix%&c请输入 &f%min%~%max% &c之间的整数格数，或输入 &ecancel &c取消。"
+  expand-countdown-started: "%prefix%&e已确认延伸 &f%blocks% 格&e！请在 &c%seconds% 秒 &e倒计时结束前面朝你想要延伸的方向！"
+  expand-wrong-world: "%prefix%&c你已离开该领地核心所在世界，扩展已取消。"
+  expand-reached-world-limit: "%prefix%&c领地沿 &e%direction% &c方向已到达世界边界，无法继续延伸。"
+  expand-max-span-reached: "%prefix%&c扩展后领地单边将超过最大限制 (&e%max_span% 格&c)，无法继续延伸！"
+  expand-collision-disable-range: "%prefix%&c扩展后的领地范围触及管理员设置的禁放区域，已取消！"
+  expand-collision: "%prefix%&c扩展后的领地范围与已有领地 &e%collision% &c发生重叠，已用粒子标出边界！"
+  expand-failed: "%prefix%&c自定义方向扩展失败: &f%reason% &7（费用已自动退还）"
+  expand-success: "%prefix%&a成功将领地 &f%territory% &a沿 &b%direction% &a延伸 &e%blocks% 格&a！花费 &e%price%&a，当前尺寸: &b%new_size%"

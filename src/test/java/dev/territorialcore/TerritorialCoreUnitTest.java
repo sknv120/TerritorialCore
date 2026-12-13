@@ -1,10 +1,13 @@
 package dev.territorialcore;
 
 import dev.territorialcore.config.DisableRegion;
+import dev.territorialcore.config.ExpandFormulaMode;
 import dev.territorialcore.config.MessageService;
 import dev.territorialcore.economy.EconomyService;
 import dev.territorialcore.model.BoundingBox3D;
+import dev.territorialcore.model.ExpandDirection;
 import dev.territorialcore.model.PlacedCore;
+import dev.territorialcore.service.CoreService;
 import dev.territorialcore.storage.SqliteCoreRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -103,5 +106,46 @@ class TerritorialCoreUnitTest {
         assertTrue(reopened.findById(id).isEmpty());
         assertEquals(0, reopened.countByOwner(owner));
         reopened.close();
+    }
+
+    @Test
+    void testExpandDirectionAndBoundingBoxExtend() {
+        // Minecraft yaw: 0=South, 90=West, 180=North, 270=East
+        assertEquals(ExpandDirection.SOUTH, ExpandDirection.fromLook(0f, 0f, true));
+        assertEquals(ExpandDirection.WEST, ExpandDirection.fromLook(90f, 0f, true));
+        assertEquals(ExpandDirection.NORTH, ExpandDirection.fromLook(180f, 0f, true));
+        assertEquals(ExpandDirection.EAST, ExpandDirection.fromLook(270f, 0f, true));
+        assertEquals(ExpandDirection.UP, ExpandDirection.fromLook(0f, -60f, true));
+        assertEquals(ExpandDirection.DOWN, ExpandDirection.fromLook(0f, 60f, true));
+        // ignoreY=true (allowVertical=false) 时低头看地也应回退到水平方向
+        assertEquals(ExpandDirection.SOUTH, ExpandDirection.fromLook(0f, 75f, false));
+
+        BoundingBox3D box = new BoundingBox3D("world", 0, 0, 0, 15, 63, 15);
+        BoundingBox3D eastExpanded = box.expand(ExpandDirection.EAST, 5, -64, 319);
+        assertEquals(21, eastExpanded.getLengthX());
+        assertEquals(16, eastExpanded.getLengthZ());
+
+        BoundingBox3D upClamped = box.expand(ExpandDirection.UP, 500, -64, 319);
+        assertEquals(319, upClamped.getMaxY());
+
+        BoundingBox3D union = eastExpanded.union(new BoundingBox3D("world", -8, -64, -8, 15, 319, 15));
+        assertEquals(-8, union.getMinX());
+        assertEquals(20, union.getMaxX());
+    }
+
+    @Test
+    void testCustomExpandCostMultiplierProduct() {
+        BoundingBox3D box = new BoundingBox3D("world", 0, -64, 0, 15, 319, 15); // 16x16
+        // PER_AREA: 5 blocks * 16 perpendicular span * 10 base * 1.2 global * 1.5 tier = 1440
+        double areaCost = CoreService.calculateExpandCost(
+                ExpandFormulaMode.PER_AREA, box, ExpandDirection.EAST, 5, 10.0, 1.2, 1.5
+        );
+        assertEquals(1440.0, areaCost, 1e-6);
+
+        // PER_BLOCK: 5 blocks * 100 base * 1.2 global * 1.5 tier = 900
+        double linearCost = CoreService.calculateExpandCost(
+                ExpandFormulaMode.PER_BLOCK, box, ExpandDirection.NORTH, 5, 100.0, 1.2, 1.5
+        );
+        assertEquals(900.0, linearCost, 1e-6);
     }
 }

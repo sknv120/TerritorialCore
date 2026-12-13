@@ -4,19 +4,26 @@ import dev.territorialcore.config.ConfigManager;
 import dev.territorialcore.config.CoreTier;
 import dev.territorialcore.config.CurrencyType;
 import dev.territorialcore.config.DisableRegion;
+import dev.territorialcore.config.ExpandFormulaMode;
 import dev.territorialcore.config.MessageService;
 import dev.territorialcore.economy.EconomyService;
 import dev.territorialcore.hologram.HologramManager;
+import dev.territorialcore.item.CoreDisplayManager;
 import dev.territorialcore.item.CoreItemService;
 import dev.territorialcore.item.CustomBlockHook;
 import dev.territorialcore.model.BoundingBox3D;
+import dev.territorialcore.model.ExpandDirection;
 import dev.territorialcore.model.PlacedCore;
 import dev.territorialcore.scheduler.PlatformScheduler;
 import dev.territorialcore.storage.CoreRepository;
 import dev.territorialcore.territory.TerritoryInfo;
 import dev.territorialcore.territory.TerritoryProvider;
+import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.title.Title;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
@@ -24,13 +31,14 @@ import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.HashMap;
+import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
 /**
@@ -45,12 +53,16 @@ public final class CoreService {
     private record PendingMove(UUID coreId, long expireAtMillis) {
     }
 
+    private record PendingExpandInput(UUID coreId, long expireAtMillis) {
+    }
+
     private final ConfigManager configManager;
     private final MessageService messageService;
     private final CoreRepository repository;
     private final EconomyService economyService;
     private final CoreItemService itemService;
     private final CustomBlockHook customBlockHook;
+    private final CoreDisplayManager displayManager;
     private final HologramManager hologramManager;
     private final ActionExecutor actionExecutor;
     private final ParticlePreviewService previewService;
@@ -59,6 +71,8 @@ public final class CoreService {
 
     private final Map<UUID, PendingConfirm> pendingBreakConfirms = new ConcurrentHashMap<>();
     private final Map<UUID, PendingMove> pendingMoves = new ConcurrentHashMap<>();
+    private final Map<UUID, PendingExpandInput> pendingExpandInputs = new ConcurrentHashMap<>();
+    private final Map<UUID, ScheduledTask> activeExpandCountdowns = new ConcurrentHashMap<>();
     private final Map<UUID, Boolean> activeOperations = new ConcurrentHashMap<>();
 
     public CoreService(
@@ -68,6 +82,7 @@ public final class CoreService {
             @NotNull EconomyService economyService,
             @NotNull CoreItemService itemService,
             @NotNull CustomBlockHook customBlockHook,
+            @NotNull CoreDisplayManager displayManager,
             @NotNull HologramManager hologramManager,
             @NotNull ActionExecutor actionExecutor,
             @NotNull ParticlePreviewService previewService,
@@ -80,6 +95,7 @@ public final class CoreService {
         this.economyService = economyService;
         this.itemService = itemService;
         this.customBlockHook = customBlockHook;
+        this.displayManager = displayManager;
         this.hologramManager = hologramManager;
         this.actionExecutor = actionExecutor;
         this.previewService = previewService;
@@ -102,9 +118,24 @@ public final class CoreService {
         return true;
     }
 
+    public boolean isAwaitingExpandInput(@NotNull UUID playerId) {
+        PendingExpandInput pending = pendingExpandInputs.get(playerId);
+        if (pending == null) return false;
+        if (System.currentTimeMillis() > pending.expireAtMillis()) {
+            pendingExpandInputs.remove(playerId);
+            return false;
+        }
+        return true;
+    }
+
     public void clearPlayerSession(@NotNull UUID playerId) {
         pendingBreakConfirms.remove(playerId);
         pendingMoves.remove(playerId);
+        pendingExpandInputs.remove(playerId);
+        ScheduledTask countdown = activeExpandCountdowns.remove(playerId);
+        if (countdown != null) {
+            countdown.cancel();
+        }
         activeOperations.remove(playerId);
         previewService.clearPlayer(playerId);
     }
@@ -131,8 +162,8 @@ public final class CoreService {
             }
             if (!economyService.has(player, currency, price)) {
                 messageService.send(player, "not-enough-currency", Map.of(
-                        "%price%", economyService.format(currency, price),
-                        "%balance%", economyService.format(currency, economyService.getBalance(player, currency))
+                        "%price%", economyService.formatPrice(currency, price),
+                        "%balance%", economyService.formatBalance(currency, economyService.getBalance(player, currency))
                 ));
                 return false;
             }
@@ -260,9 +291,15 @@ public final class CoreService {
                     );
 
                     repository.save(core);
-                    if (core.isHologramEnabled()) {
-                        hologramManager.refresh(core);
-                    }
+                    scheduler.runAtLocation(loc, () -> {
+                        if (displayManager.shouldUseOverlay(tier.visual())) {
+                            loc.getBlock().setType(tier.visual().overlayBaseMaterial(), true);
+                            displayManager.refresh(core);
+                        }
+                        if (core.isHologramEnabled()) {
+                            hologramManager.refresh(core);
+                        }
+                    });
 
                     scheduler.runAtEntity(player, () -> {
                         Map<String, String> placeholders = configManager.buildCorePlaceholders(core, tier);
@@ -321,9 +358,16 @@ public final class CoreService {
                 System.currentTimeMillis()
         );
         repository.save(core);
-        if (core.isHologramEnabled()) {
-            hologramManager.refresh(core);
-        }
+        var supplementVisual = configManager.getSupplementCoreVisual();
+        scheduler.runAtLocation(loc, () -> {
+            if (displayManager.shouldUseOverlay(supplementVisual)) {
+                loc.getBlock().setType(supplementVisual.overlayBaseMaterial(), true);
+                displayManager.refresh(core);
+            }
+            if (core.isHologramEnabled()) {
+                hologramManager.refresh(core);
+            }
+        });
 
         messageService.send(player, "supplement-bind-success", configManager.buildCorePlaceholders(core, matchedTier));
         return true;
@@ -409,6 +453,7 @@ public final class CoreService {
 
         if (oldLoc != null) {
             hologramManager.remove(core);
+            displayManager.remove(core);
             scheduler.runAtLocation(oldLoc, () -> customBlockHook.removeCoreBlock(oldLoc, player));
         }
 
@@ -421,6 +466,7 @@ public final class CoreService {
             } else {
                 targetBlockLoc.getBlock().setType(Material.BEACON, true);
             }
+            displayManager.refresh(moved);
             if (moved.isHologramEnabled()) {
                 hologramManager.refresh(moved);
             }
@@ -472,7 +518,9 @@ public final class CoreService {
 
         World world = coreLoc.getWorld();
         TerritoryInfo territory = optTerritory.get();
-        BoundingBox3D targetBounds = BoundingBox3D.aroundCenter(coreLoc, nextTier.sizeX(), nextTier.sizeY(), nextTier.sizeZ(), nextTier.ignoreY());
+        BoundingBox3D tierDefaultBounds = BoundingBox3D.aroundCenter(coreLoc, nextTier.sizeX(), nextTier.sizeY(), nextTier.sizeZ(), nextTier.ignoreY());
+        // 与当前领地边界取外包并集，防止升阶时缩减玩家之前通过「自定义扩展」拉大的边界
+        BoundingBox3D targetBounds = territory.bounds().union(tierDefaultBounds);
 
         if (!player.hasPermission("territorialcore.place.ignore")) {
             for (DisableRegion region : configManager.getDisableRegions()) {
@@ -498,8 +546,8 @@ public final class CoreService {
             }
             if (!economyService.has(player, upgradeCurrency, upgradePrice)) {
                 messageService.send(player, "not-enough-currency", Map.of(
-                        "%price%", economyService.format(upgradeCurrency, upgradePrice),
-                        "%balance%", economyService.format(upgradeCurrency, economyService.getBalance(player, upgradeCurrency))
+                        "%price%", economyService.formatPrice(upgradeCurrency, upgradePrice),
+                        "%balance%", economyService.formatBalance(upgradeCurrency, economyService.getBalance(player, upgradeCurrency))
                 ));
                 return;
             }
@@ -550,6 +598,7 @@ public final class CoreService {
 
                     scheduler.runAtLocation(coreLoc, () -> {
                         customBlockHook.placeCoreBlock(coreLoc, nextTier.visual());
+                        displayManager.refresh(upgraded);
                         hologramManager.refresh(upgraded);
                     });
 
@@ -564,6 +613,335 @@ public final class CoreService {
                         messageService.send(player, "upgrade-success", placeholders);
                     });
                 });
+    }
+
+    // =========================================================================
+    // 5.5 自定义方向扩展（聊天输入格数 -> 3秒倒计时瞄准朝向 -> 倍率乘积计费延伸）
+    // =========================================================================
+
+    public void beginCustomExpand(@NotNull Player player, @NotNull PlacedCore core) {
+        if (!configManager.isCustomExpandEnabled()) {
+            messageService.send(player, "expand-disabled");
+            return;
+        }
+        if (!canManage(player, core)) {
+            messageService.send(player, "not-core-owner");
+            return;
+        }
+        TerritoryProvider provider = getTerritoryProvider();
+        if (provider == null || !provider.isAvailable()) {
+            messageService.send(player, "territory-provider-unavailable");
+            return;
+        }
+        if (resolveTerritory(provider, core).isEmpty()) {
+            messageService.send(player, "territory-missing");
+            return;
+        }
+        if (activeExpandCountdowns.containsKey(player.getUniqueId())) {
+            messageService.send(player, "operation-in-progress");
+            return;
+        }
+
+        int timeout = configManager.getCustomExpandInputTimeoutSeconds();
+        pendingExpandInputs.put(player.getUniqueId(), new PendingExpandInput(core.getId(), System.currentTimeMillis() + timeout * 1000L));
+
+        CoreTier tier = configManager.getTier(core.getTierId());
+        double effectiveMultiplier = configManager.getCustomExpandGlobalMultiplier() * (tier != null ? tier.expandMultiplier() : 1.0);
+        String formulaDesc = configManager.getCustomExpandFormula() == ExpandFormulaMode.PER_AREA
+                ? "新增平面面积 × 单价 × 倍率"
+                : "延伸格数 × 单价 × 倍率";
+
+        messageService.send(player, "expand-input-prompt", Map.of(
+                "%territory%", core.getTerritoryName(),
+                "%min%", String.valueOf(configManager.getCustomExpandMinBlocks()),
+                "%max%", String.valueOf(configManager.getCustomExpandMaxBlocksPerOp()),
+                "%seconds%", String.valueOf(timeout),
+                "%formula%", formulaDesc,
+                "%base_price%", economyService.formatPrice(configManager.getCustomExpandCurrency(), configManager.getCustomExpandBasePrice()),
+                "%multiplier%", String.format(Locale.ROOT, "%.2f", effectiveMultiplier)
+        ));
+    }
+
+    /**
+     * 处理聊天栏输入的延伸格数（由 AsyncChatEvent 拦截并调用，不会广播至公屏）。
+     */
+    public void handleExpandChatInput(@NotNull Player player, @NotNull String rawInput) {
+        PendingExpandInput pending = pendingExpandInputs.get(player.getUniqueId());
+        if (pending == null) {
+            return;
+        }
+        if (System.currentTimeMillis() > pending.expireAtMillis()) {
+            pendingExpandInputs.remove(player.getUniqueId());
+            messageService.send(player, "expand-input-expired");
+            return;
+        }
+
+        String trimmed = rawInput.trim();
+        if (trimmed.equalsIgnoreCase("cancel") || trimmed.equals("取消") || trimmed.equals("退出")) {
+            pendingExpandInputs.remove(player.getUniqueId());
+            messageService.send(player, "expand-cancelled");
+            return;
+        }
+
+        int blocks;
+        try {
+            blocks = Integer.parseInt(trimmed);
+        } catch (NumberFormatException ignored) {
+            messageService.send(player, "expand-invalid-number", Map.of(
+                    "%min%", String.valueOf(configManager.getCustomExpandMinBlocks()),
+                    "%max%", String.valueOf(configManager.getCustomExpandMaxBlocksPerOp())
+            ));
+            return;
+        }
+
+        int minBlocks = configManager.getCustomExpandMinBlocks();
+        int maxBlocks = configManager.getCustomExpandMaxBlocksPerOp();
+        if (blocks < minBlocks || blocks > maxBlocks) {
+            messageService.send(player, "expand-invalid-number", Map.of(
+                    "%min%", String.valueOf(minBlocks),
+                    "%max%", String.valueOf(maxBlocks)
+            ));
+            return;
+        }
+
+        pendingExpandInputs.remove(player.getUniqueId());
+        Optional<PlacedCore> optCore = repository.findById(pending.coreId());
+        if (optCore.isEmpty()) {
+            messageService.send(player, "core-not-found");
+            return;
+        }
+        startExpandCountdown(player, optCore.get(), blocks);
+    }
+
+    private void startExpandCountdown(@NotNull Player player, @NotNull PlacedCore core, int blocks) {
+        int totalSeconds = configManager.getCustomExpandCountdownSeconds();
+        AtomicInteger remaining = new AtomicInteger(totalSeconds);
+        CoreTier tier = configManager.getTier(core.getTierId());
+
+        messageService.send(player, "expand-countdown-started", Map.of(
+                "%blocks%", String.valueOf(blocks),
+                "%seconds%", String.valueOf(totalSeconds)
+        ));
+
+        ScheduledTask task = scheduler.runAtEntityTimer(player, scheduledTask -> {
+            if (!player.isOnline()) {
+                scheduledTask.cancel();
+                activeExpandCountdowns.remove(player.getUniqueId());
+                return;
+            }
+            TerritoryProvider provider = getTerritoryProvider();
+            Optional<TerritoryInfo> optTerritory = provider != null ? resolveTerritory(provider, core) : Optional.empty();
+            if (provider == null || optTerritory.isEmpty()) {
+                scheduledTask.cancel();
+                activeExpandCountdowns.remove(player.getUniqueId());
+                messageService.send(player, "territory-missing");
+                return;
+            }
+
+            TerritoryInfo territory = optTerritory.get();
+            World world = player.getWorld();
+            if (!world.getName().equalsIgnoreCase(core.getWorldName())) {
+                scheduledTask.cancel();
+                activeExpandCountdowns.remove(player.getUniqueId());
+                messageService.send(player, "expand-wrong-world");
+                return;
+            }
+
+            boolean allowVertical = isVerticalExpandAllowed(territory, tier, world);
+            ExpandDirection facing = ExpandDirection.fromLook(player.getLocation().getYaw(), player.getLocation().getPitch(), allowVertical);
+            double estCost = calculateCustomExpandCost(territory.bounds(), facing, blocks, tier);
+            CurrencyType currency = configManager.getCustomExpandCurrency();
+            BoundingBox3D previewBox = territory.bounds().expand(facing, blocks, world.getMinHeight(), world.getMaxHeight() - 1);
+
+            int sec = remaining.getAndDecrement();
+            if (sec > 0) {
+                previewService.highlightForPlayer(player, previewBox, 2);
+                Component titleComp = messageService.parse(player, "<gradient:#facc15:#f97316><bold>" + sec + "</bold></gradient>", Map.of());
+                Component subComp = messageService.parse(player,
+                        "&7朝向: &b" + facing.getDisplayLabel() + " &8| &7延伸 &f" + blocks + " 格 &8| &7预计 &e" + economyService.formatPrice(currency, estCost),
+                        Map.of());
+                player.showTitle(Title.title(titleComp, subComp, Title.Times.times(Duration.ZERO, Duration.ofMillis(1100), Duration.ofMillis(150))));
+                player.sendActionBar(subComp);
+                player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.0f + (totalSeconds - sec) * 0.2f);
+                return;
+            }
+
+            // 倒计时归零：锁定最终朝向并执行扩展
+            scheduledTask.cancel();
+            activeExpandCountdowns.remove(player.getUniqueId());
+            executeCustomExpand(player, core, territory, tier, world, facing, blocks);
+        }, 1L, 20L);
+
+        activeExpandCountdowns.put(player.getUniqueId(), task);
+    }
+
+    private void executeCustomExpand(
+            @NotNull Player player,
+            @NotNull PlacedCore core,
+            @NotNull TerritoryInfo territory,
+            @Nullable CoreTier tier,
+            @NotNull World world,
+            @NotNull ExpandDirection direction,
+            int blocks
+    ) {
+        TerritoryProvider provider = getTerritoryProvider();
+        if (provider == null || !provider.isAvailable()) {
+            messageService.send(player, "territory-provider-unavailable");
+            return;
+        }
+
+        BoundingBox3D currentBounds = territory.bounds();
+        BoundingBox3D targetBounds = currentBounds.expand(direction, blocks, world.getMinHeight(), world.getMaxHeight() - 1);
+        if (targetBounds.equals(currentBounds)) {
+            messageService.send(player, "expand-reached-world-limit", Map.of("%direction%", direction.getDisplayLabel()));
+            return;
+        }
+
+        int maxSpan = configManager.getCustomExpandMaxTerritorySpan();
+        if (!player.hasPermission("territorialcore.place.ignore")
+                && (targetBounds.getLengthX() > maxSpan || targetBounds.getLengthZ() > maxSpan)) {
+            messageService.send(player, "expand-max-span-reached", Map.of("%max_span%", String.valueOf(maxSpan)));
+            return;
+        }
+
+        if (!player.hasPermission("territorialcore.place.ignore")) {
+            for (DisableRegion region : configManager.getDisableRegions()) {
+                if (region.box().intersects(targetBounds)) {
+                    messageService.send(player, "expand-collision-disable-range");
+                    return;
+                }
+            }
+        }
+
+        String collision = provider.findCollision(world, targetBounds, territory.id());
+        if (collision != null) {
+            messageService.send(player, "expand-collision", Map.of("%collision%", collision));
+            previewService.highlightForPlayer(player, targetBounds, 6);
+            return;
+        }
+
+        CurrencyType currency = configManager.getCustomExpandCurrency();
+        double cost = calculateCustomExpandCost(currentBounds, direction, blocks, tier);
+        if (cost > 0 && currency != CurrencyType.FREE) {
+            if (!economyService.isSupported(currency)) {
+                messageService.send(player, "currency-unavailable", Map.of("%currency%", configManager.getCurrencyDisplayName(currency)));
+                return;
+            }
+            if (!economyService.has(player, currency, cost)) {
+                messageService.send(player, "not-enough-currency", Map.of(
+                        "%price%", economyService.formatPrice(currency, cost),
+                        "%balance%", economyService.formatBalance(currency, economyService.getBalance(player, currency))
+                ));
+                return;
+            }
+            if (!economyService.withdraw(player, currency, cost)) {
+                messageService.send(player, "payment-failed");
+                return;
+            }
+        }
+
+        if (activeOperations.putIfAbsent(player.getUniqueId(), Boolean.TRUE) != null) {
+            if (cost > 0 && currency != CurrencyType.FREE) {
+                economyService.deposit(player, currency, cost);
+            }
+            messageService.send(player, "operation-in-progress");
+            return;
+        }
+
+        provider.resizeTerritory(player, territory, world, targetBounds)
+                .whenComplete((result, throwable) -> {
+                    activeOperations.remove(player.getUniqueId());
+                    if (throwable != null || result == null || !result.success()) {
+                        String reason = (result != null && result.errorMessage() != null)
+                                ? result.errorMessage()
+                                : (throwable != null ? throwable.getMessage() : "未知错误");
+                        scheduler.runAtEntity(player, () -> {
+                            if (cost > 0 && currency != CurrencyType.FREE) {
+                                economyService.deposit(player, currency, cost);
+                            }
+                            messageService.send(player, "expand-failed", Map.of("%reason%", reason));
+                        });
+                        return;
+                    }
+
+                    // 可选将扩展费用累加到退款基数
+                    if (configManager.isCustomExpandAddToRefund() && cost > 0 && currency != CurrencyType.FREE) {
+                        String paidCurr = core.getPaidCurrency();
+                        double paidAmt = core.getPaidAmount();
+                        if (paidAmt <= 0 || CurrencyType.FREE.name().equalsIgnoreCase(paidCurr)) {
+                            repository.save(core.withTierAndPayment(core.getTierId(), currency.name(), cost));
+                        } else if (currency.name().equalsIgnoreCase(paidCurr)) {
+                            repository.save(core.withTierAndPayment(core.getTierId(), paidCurr, paidAmt + cost));
+                        }
+                    }
+
+                    BoundingBox3D finalBounds = result.territory() != null ? result.territory().bounds() : targetBounds;
+                    scheduler.runAtEntity(player, () -> {
+                        previewService.highlightForPlayer(player, finalBounds, 8);
+                        player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.9f, 1.3f);
+                        messageService.send(player, "expand-success", Map.of(
+                                "%territory%", core.getTerritoryName(),
+                                "%direction%", direction.getDisplayLabel(),
+                                "%blocks%", String.valueOf(blocks),
+                                "%price%", economyService.formatPrice(currency, cost),
+                                "%new_size%", finalBounds.getLengthX() + "x" + finalBounds.getHeightY() + "x" + finalBounds.getLengthZ()
+                        ));
+                    });
+                });
+    }
+
+    public boolean isVerticalExpandAllowed(@NotNull TerritoryInfo territory, @Nullable CoreTier tier, @NotNull World world) {
+        if (!configManager.isCustomExpandAllowVertical()) {
+            return false;
+        }
+        if (tier != null && tier.ignoreY()) {
+            return false;
+        }
+        BoundingBox3D b = territory.bounds();
+        // 如果 Y 轴已经铺满整个世界高度，自动退回水平 4 向判定
+        return !(b.getMinY() <= world.getMinHeight() && b.getMaxY() >= world.getMaxHeight() - 1);
+    }
+
+    /**
+     * 按配置文件倍率乘积公式计算自定义扩展费用。
+     */
+    public double calculateCustomExpandCost(
+            @NotNull BoundingBox3D currentBounds,
+            @NotNull ExpandDirection direction,
+            int blocks,
+            @Nullable CoreTier tier
+    ) {
+        return calculateExpandCost(
+                configManager.getCustomExpandFormula(),
+                currentBounds,
+                direction,
+                blocks,
+                configManager.getCustomExpandBasePrice(),
+                configManager.getCustomExpandGlobalMultiplier(),
+                tier != null ? tier.expandMultiplier() : 1.0
+        );
+    }
+
+    public static double calculateExpandCost(
+            @NotNull ExpandFormulaMode mode,
+            @NotNull BoundingBox3D currentBounds,
+            @NotNull ExpandDirection direction,
+            int blocks,
+            double basePrice,
+            double globalMultiplier,
+            double tierMultiplier
+    ) {
+        if (blocks <= 0 || basePrice <= 0) {
+            return 0.0;
+        }
+        double productMultiplier = Math.max(0.0, globalMultiplier) * Math.max(0.0, tierMultiplier);
+        return switch (mode) {
+            case PER_BLOCK -> blocks * basePrice * productMultiplier;
+            case PER_AREA -> {
+                long span = currentBounds.getExpansionPerpendicularSpan(direction);
+                yield blocks * span * basePrice * productMultiplier;
+            }
+        };
     }
 
     // =========================================================================
@@ -633,6 +1011,7 @@ public final class CoreService {
             activeOperations.remove(player.getUniqueId());
             repository.delete(core.getId());
             hologramManager.remove(core);
+            displayManager.remove(core);
             if (coreLoc != null) {
                 scheduler.runAtLocation(coreLoc, () -> customBlockHook.removeCoreBlock(coreLoc, player));
             }
@@ -759,6 +1138,7 @@ public final class CoreService {
         PlacedCore core = opt.get();
         repository.delete(core.getId());
         hologramManager.remove(core);
+        displayManager.remove(core);
         Location loc = core.toLocation();
         if (loc != null) {
             scheduler.runAtLocation(loc, () -> customBlockHook.removeCoreBlock(loc, null));

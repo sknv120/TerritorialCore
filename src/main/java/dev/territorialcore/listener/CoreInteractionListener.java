@@ -4,12 +4,18 @@ import dev.territorialcore.config.ConfigManager;
 import dev.territorialcore.config.MessageService;
 import dev.territorialcore.gui.GuiManager;
 import dev.territorialcore.hologram.HologramManager;
+import dev.territorialcore.item.CoreDisplayManager;
 import dev.territorialcore.item.CoreItemService;
 import dev.territorialcore.model.PlacedCore;
+import dev.territorialcore.scheduler.PlatformScheduler;
 import dev.territorialcore.service.CoreService;
 import dev.territorialcore.storage.CoreRepository;
+import io.papermc.paper.event.player.AsyncChatEvent;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Chunk;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -41,26 +47,32 @@ public final class CoreInteractionListener implements Listener {
     private final MessageService messageService;
     private final CoreRepository repository;
     private final CoreItemService itemService;
+    private final CoreDisplayManager displayManager;
     private final CoreService coreService;
     private final HologramManager hologramManager;
     private final GuiManager guiManager;
+    private final PlatformScheduler scheduler;
 
     public CoreInteractionListener(
             @NotNull ConfigManager configManager,
             @NotNull MessageService messageService,
             @NotNull CoreRepository repository,
             @NotNull CoreItemService itemService,
+            @NotNull CoreDisplayManager displayManager,
             @NotNull CoreService coreService,
             @NotNull HologramManager hologramManager,
-            @NotNull GuiManager guiManager
+            @NotNull GuiManager guiManager,
+            @NotNull PlatformScheduler scheduler
     ) {
         this.configManager = configManager;
         this.messageService = messageService;
         this.repository = repository;
         this.itemService = itemService;
+        this.displayManager = displayManager;
         this.coreService = coreService;
         this.hologramManager = hologramManager;
         this.guiManager = guiManager;
+        this.scheduler = scheduler;
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -126,6 +138,21 @@ public final class CoreInteractionListener implements Listener {
             }
         }
 
+        // 生存模式下敲击隐形碰撞底座 (BARRIER) 不会触发 BlockBreakEvent，在此接管左键破坏确认/回收流程
+        if (event.getAction() == Action.LEFT_CLICK_BLOCK && event.getClickedBlock() != null) {
+            Block clicked = event.getClickedBlock();
+            if (clicked.getType() == Material.BARRIER && player.getGameMode() != GameMode.CREATIVE) {
+                Optional<PlacedCore> opt = repository.findByLocation(
+                        clicked.getWorld().getName(), clicked.getX(), clicked.getY(), clicked.getZ()
+                );
+                if (opt.isPresent()) {
+                    event.setCancelled(true);
+                    coreService.handleCoreBreakAttempt(player, opt.get());
+                    return;
+                }
+            }
+        }
+
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getClickedBlock() == null) {
             return;
         }
@@ -181,6 +208,17 @@ public final class CoreInteractionListener implements Listener {
         }
     }
 
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onAsyncChat(@NotNull AsyncChatEvent event) {
+        Player player = event.getPlayer();
+        if (!coreService.isAwaitingExpandInput(player.getUniqueId())) {
+            return;
+        }
+        event.setCancelled(true);
+        String plain = PlainTextComponentSerializer.plainText().serialize(event.message());
+        scheduler.runAtEntity(player, () -> coreService.handleExpandChatInput(player, plain));
+    }
+
     @EventHandler
     public void onChunkLoad(@NotNull ChunkLoadEvent event) {
         Chunk chunk = event.getChunk();
@@ -188,11 +226,13 @@ public final class CoreInteractionListener implements Listener {
         int cx = chunk.getX();
         int cz = chunk.getZ();
         for (PlacedCore core : repository.findAll()) {
-            if (core.isHologramEnabled()
-                    && core.getWorldName().equalsIgnoreCase(worldName)
+            if (core.getWorldName().equalsIgnoreCase(worldName)
                     && (core.getX() >> 4) == cx
                     && (core.getZ() >> 4) == cz) {
-                hologramManager.refresh(core);
+                displayManager.refresh(core);
+                if (core.isHologramEnabled()) {
+                    hologramManager.refresh(core);
+                }
             }
         }
     }

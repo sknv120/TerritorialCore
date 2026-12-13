@@ -25,6 +25,7 @@ public record CoreTier(
         @Nullable String nextTierId,
         @Nullable CurrencyType upgradeCurrency,
         double upgradePrice,
+        double expandMultiplier,
         int shopSlot,
         boolean showInShop,
         @NotNull String placePermission,

@@ -135,8 +135,16 @@ public final class CoreItemService {
     }
 
     private void applyVisualMeta(@NotNull ItemMeta meta, @NotNull CoreVisualSpec spec) {
-        if (spec.customModelData() > 0 && !spec.hasCraftEngine() && !spec.hasItemsAdder()) {
-            meta.setCustomModelData(spec.customModelData());
+        if (!spec.hasCraftEngine() && !spec.hasItemsAdder()) {
+            if (spec.hasItemModel()) {
+                NamespacedKey modelKey = NamespacedKey.fromString(spec.itemModel());
+                if (modelKey != null) {
+                    meta.setItemModel(modelKey);
+                }
+            }
+            if (spec.customModelData() > 0) {
+                meta.setCustomModelData(spec.customModelData());
+            }
         }
         if (spec.hasSkullTexture() && meta instanceof SkullMeta skullMeta) {
             UUID profileUuid = UUID.nameUUIDFromBytes(spec.skullBase64().getBytes(StandardCharsets.UTF_8));
@@ -149,6 +157,36 @@ public final class CoreItemService {
             meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
         }
         meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+    }
+
+    /**
+     * 生成供 ItemDisplay 实体在世界中渲染的纯净 3D 核心模型物品。
+     */
+    @NotNull
+    public ItemStack createDisplayItem(@NotNull CoreVisualSpec spec) {
+        ItemStack stack = buildBaseItem(spec);
+        ItemMeta meta = stack.getItemMeta();
+        if (meta != null) {
+            if (!spec.hasCraftEngine() && !spec.hasItemsAdder()) {
+                if (spec.hasItemModel()) {
+                    NamespacedKey modelKey = NamespacedKey.fromString(spec.itemModel());
+                    if (modelKey != null) {
+                        meta.setItemModel(modelKey);
+                    }
+                }
+                if (spec.customModelData() > 0) {
+                    meta.setCustomModelData(spec.customModelData());
+                }
+            }
+            if (spec.hasSkullTexture() && meta instanceof SkullMeta skullMeta) {
+                UUID profileUuid = UUID.nameUUIDFromBytes(spec.skullBase64().getBytes(StandardCharsets.UTF_8));
+                PlayerProfile profile = Bukkit.createProfile(profileUuid, "TCoreSkull");
+                profile.setProperty(new ProfileProperty("textures", spec.skullBase64()));
+                skullMeta.setPlayerProfile(profile);
+            }
+            stack.setItemMeta(meta);
+        }
+        return stack;
     }
 
     public boolean isAnyCoreItem(@Nullable ItemStack item) {
